@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi Interaktif Gelombang Elektromagnetik</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 untuk visualisasi 3D yang presisi -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Pengaturan dasar agar tata letak responsif, halus, dan bebas gulir horizontal */
+    html, body {
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+
+    /* Styling khusus slider rentang agar nyaman disentuh di desktop maupun layar sentuh */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #1d4ed8;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+    }
+
+    /* Vektor simbol panah atas yang presisi */
+    .vec {
+      position: relative;
+      display: inline-block;
+      font-weight: 700;
+    }
+    .vec::before {
+      content: "→";
+      position: absolute;
+      top: -0.62em;
+      left: 0.05em;
+      font-size: 0.72em;
+      line-height: 1;
+    }
+
+    /* Kanvas 3D dan 2D responsif penuh */
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      touch-action: none; /* Mencegah gulir halaman saat memutar kamera 3D di layar sentuh */
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- 1. BAGIAN ATAS: Header Rapat, Kontrol Global & Navigasi Modul -->
+  <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border-b border-slate-800 shadow-md sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-4 py-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[10px] font-bold tracking-wider shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            LAB FISIKA
+          </span>
+          <h1 class="text-sm sm:text-base lg:text-lg font-extrabold tracking-tight text-white truncate">
+            Simulasi Gelombang Elektromagnetik
+          </h1>
+        </div>
+
+        <!-- Kontrol Pemutaran Global Rapat -->
+        <div class="flex items-center gap-1.5 bg-slate-800/90 px-2 py-1 rounded-xl border border-slate-700/80">
+          <button id="btn-play-pause" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-xs font-semibold shadow transition cursor-pointer">
+            <span id="icon-play-pause">⏸</span>
+            <span id="label-play-pause">Jeda</span>
+          </button>
+          <button id="btn-step" type="button" title="Maju selangkah fase (Δωt = 15°)" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-medium transition cursor-pointer">
+            +15°
+          </button>
+          <div class="flex items-center gap-1 pl-1">
+            <label for="sim-speed" class="text-[11px] text-slate-300 font-medium hidden sm:inline">Laju:</label>
+            <select id="sim-speed" class="bg-slate-900 text-slate-100 text-[11px] rounded-md px-1.5 py-1 border border-slate-600 focus:outline-none focus:border-blue-400">
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1.0×</option>
+              <option value="1.75">1.75×</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigasi Tab Modul Konsep Rapat -->
+      <nav aria-label="Pilih Konsep Simulasi" class="mt-2 grid grid-cols-2 lg:grid-cols-4 gap-1.5">
+        <button type="button" data-tab="plane-wave" class="tab-btn active-tab flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border text-left cursor-pointer bg-blue-600 text-white border-blue-400 shadow-sm">
+          <span class="w-5 h-5 rounded bg-white/20 flex items-center justify-center font-mono text-[11px] font-bold shrink-0">1</span>
+          <span class="truncate">Gelombang Datar (<span class="vec">E</span>, <span class="vec">B</span>, <span class="vec">S</span>)</span>
+        </button>
+        <button type="button" data-tab="antenna-hertz" class="tab-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border text-left cursor-pointer bg-slate-800/75 text-slate-300 border-slate-700 hover:bg-slate-800 hover:text-white">
+          <span class="w-5 h-5 rounded bg-slate-700 flex items-center justify-center font-mono text-[11px] font-bold shrink-0">2</span>
+          <span class="truncate">Antena Dipol &amp; Uji Hertz</span>
+        </button>
+        <button type="button" data-tab="energy-pressure" class="tab-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border text-left cursor-pointer bg-slate-800/75 text-slate-300 border-slate-700 hover:bg-slate-800 hover:text-white">
+          <span class="w-5 h-5 rounded bg-slate-700 flex items-center justify-center font-mono text-[11px] font-bold shrink-0">3</span>
+          <span class="truncate">Energi &amp; Tekanan Radiasi</span>
+        </button>
+        <button type="button" data-tab="spectrum" class="tab-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border text-left cursor-pointer bg-slate-800/75 text-slate-300 border-slate-700 hover:bg-slate-800 hover:text-white">
+          <span class="w-5 h-5 rounded bg-slate-700 flex items-center justify-center font-mono text-[11px] font-bold shrink-0">4</span>
+          <span class="truncate">Spektrum Elektromagnetik</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Konten Utama Rapat (Kiri: Kontrol | Tengah: Simulasi | Kanan: Penjelasan | Bawah: Info Horizontal) -->
+  <main class="max-w-[1600px] mx-auto px-3 sm:px-4 py-3 space-y-3">
+
+    <!-- ===================================================================== -->
+    <!-- MODUL 1: GELOMBANG ELEKTROMAGNETIK DATAR & TERPOLARISASI LINEAR        -->
+    <!-- ===================================================================== -->
+    <section id="panel-plane-wave" class="module-panel space-y-3">
+      <!-- Baris Utama 3 Kolom: Kiri (Kontrol) - Tengah (Animasi 3D & Grafik) - Kanan (Penjelasan & Sensor) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+        <!-- 2. BLOK PANEL KIRI: Kontrol Animasi (3 kolom) -->
+        <aside class="lg:col-span-3 bg-white rounded-xl border border-slate-200 shadow-sm p-3 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Kontrol Simulasi</h2>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Parameter</span>
+          </div>
+
+          <!-- Orientasi Kaidah Tangan Kanan -->
+          <div>
+            <label for="select-orientation" class="block text-[11px] font-semibold text-slate-700 mb-1">
+              Arah Rambat &amp; Polarisasi (<span class="vec">E</span> × <span class="vec">B</span> ∥ <span class="vec">c</span>)
+            </label>
+            <select id="select-orientation" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-500">
+              <option value="px_ey_bz">Rambat +x | E pada ±y | B pada ±z</option>
+              <option value="ny_ex_bz">Rambat −y | E pada ±x | B pada ±z</option>
+              <option value="pz_ex_by">Rambat +z | E pada ±x | B pada ±y</option>
+            </select>
+          </div>
+
+          <!-- Jenis Muka Gelombang -->
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-700 mb-1">Muka Gelombang (Wave Front)</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-wf="plane" class="wf-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold border bg-indigo-600 text-white border-indigo-600 transition cursor-pointer">
+                Bidang Datar
+              </button>
+              <button type="button" data-wf="rays" class="wf-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold border bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100 transition cursor-pointer">
+                Sinar + Bidang
+              </button>
+            </div>
+          </div>
+
+          <!-- Amplitudo Medan Listrik E_max -->
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+              <label for="slider-emax" class="text-slate-700">Amplitudo E<sub>maks</sub></label>
+              <span id="val-emax" class="font-mono text-orange-600 font-bold">750 V/m</span>
+            </div>
+            <input id="slider-emax" type="range" min="150" max="1500" step="50" value="750" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-500 mt-0.5 font-mono">
+              <span>B<sub>maks</sub> = E<sub>maks</sub>/c:</span>
+              <span id="val-bmax" class="text-sky-700 font-bold">2.50 × 10⁻⁶ T</span>
+            </div>
+          </div>
+
+          <!-- Frekuensi Gelombang f -->
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+              <label for="slider-freq1" class="text-slate-700">Frekuensi (f)</label>
+              <span id="val-freq1" class="font-mono text-indigo-600 font-bold">40.0 MHz</span>
+            </div>
+            <input id="slider-freq1" type="range" min="20" max="100" step="5" value="40" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-500 mt-0.5 font-mono">
+              <span>Panjang Gel. λ = c/f:</span>
+              <span id="val-lambda1" class="text-indigo-700 font-bold">7.50 m</span>
+            </div>
+          </div>
+
+          <!-- Posisi Probe Sensor -->
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+              <label for="slider-probe" class="text-slate-700">Posisi Sensor (x₀)</label>
+              <span id="val-probe" class="font-mono text-emerald-700 font-bold">0.00 λ</span>
+            </div>
+            <input id="slider-probe" type="range" min="-1.5" max="1.5" step="0.05" value="0" class="w-full" />
+          </div>
+
+          <!-- Opsi Tampilan Tambahan -->
+          <div class="pt-1 border-t border-slate-100 flex flex-col gap-1.5 text-[11px]">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input id="chk-poynting-arrows" type="checkbox" checked class="rounded text-emerald-600 focus:ring-emerald-500" />
+              <span class="font-medium text-slate-700">Tampilkan Vektor Poynting (<span class="vec">S</span>)</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input id="chk-envelopes" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+              <span class="font-medium text-slate-700">Kurva Selubung Sinusoidal</span>
+            </label>
+          </div>
+        </aside>
+
+        <!-- 3. BLOK TENGAH: Animasi Simulasi 3D & Grafik Osiloskop 2D (6 kolom) -->
+        <div class="lg:col-span-6 space-y-2.5">
+          <!-- Kanvas 3D -->
+          <div class="bg-slate-900 rounded-xl border border-slate-800 shadow-md overflow-hidden">
+            <div class="px-3 py-2 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Animasi 3D Gelombang Datar</span>
+                <span class="hidden sm:inline text-[11px] text-slate-400 truncate">• Seret: putar • Gulir: zoom</span>
+              </div>
+              <button id="btn-reset-cam-1" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium border border-slate-700 transition cursor-pointer shrink-0">
+                Reset Kamera
+              </button>
+            </div>
+
+            <div id="three-container-1" class="canvas-container h-[290px] sm:h-[330px] w-full">
+              <!-- Legenda Vektor -->
+              <div class="absolute top-2 left-2 pointer-events-none flex flex-wrap gap-1 text-[10px] font-semibold">
+                <span class="px-2 py-0.5 rounded bg-slate-950/80 text-orange-400 border border-orange-500/40">■ <span class="vec">E</span> (Listrik)</span>
+                <span class="px-2 py-0.5 rounded bg-slate-950/80 text-sky-400 border border-sky-500/40">■ <span class="vec">B</span> (Magnet)</span>
+                <span class="px-2 py-0.5 rounded bg-slate-950/80 text-emerald-400 border border-emerald-500/40">■ <span class="vec">S</span> (Poynting)</span>
+                <span id="badge-wavefront" class="px-2 py-0.5 rounded bg-slate-950/80 text-violet-300 border border-violet-500/40">■ Muka Gelombang</span>
+              </div>
+
+              <!-- Readout Kaidah Tangan Kanan -->
+              <div class="absolute bottom-2 left-2 right-2 pointer-events-none flex flex-wrap items-center justify-between gap-1.5">
+                <div id="rhr-readout" class="px-2.5 py-1 rounded-lg bg-slate-950/85 text-slate-200 border border-slate-700/80 font-mono text-[10px]">
+                  Kaidah Tangan Kanan: <span class="text-orange-400 font-bold">+ĵ</span> × <span class="text-sky-400 font-bold">+k̂</span> = <span class="text-emerald-400 font-bold">+î (arah c)</span>
+                </div>
+                <div id="probe-phase-readout" class="px-2.5 py-1 rounded-lg bg-slate-950/85 text-amber-200 border border-amber-500/30 font-mono text-[10px]">
+                  Fase Probe = 0.0°
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grafik Osiloskop & Rapat Energi Sesaat -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-2.5">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[11px] font-bold text-slate-800">Osiloskop Sefase (<span class="vec">E</span> &amp; <span class="vec">B</span>) dan Rapat Energi (u<sub>E</sub> = u<sub>B</sub>)</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-[10px] font-semibold">
+                u<sub>E</sub> = u<sub>B</sub> = ½ε₀E²
+              </span>
+            </div>
+            <canvas id="canvas-wave-graphs" class="w-full h-[160px] rounded-lg bg-slate-950 border border-slate-800 block"></canvas>
+          </div>
+        </div>
+
+        <!-- 4. BLOK KANAN: Penjelasan Konsep & Pembacaan Sensor (3 kolom) -->
+        <aside class="lg:col-span-3 space-y-2.5">
+          <!-- Penjelasan Konsep Terkait -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 space-y-2 text-xs text-slate-700">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900 border-b border-slate-100 pb-1.5">
+              Penjelasan Konsep
+            </h3>
+            <p class="leading-relaxed text-[11px]">
+              <strong>Gelombang Elektromagnetik Datar</strong> terdiri atas medan listrik (<span class="vec">E</span>) dan medan magnet (<span class="vec">B</span>) yang saling tegak lurus satu sama lain serta tegak lurus terhadap arah rambat gelombang (<span class="vec">c</span>).
+            </p>
+            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[10px] text-slate-800 space-y-0.5">
+              <div>E(x,t) = E<sub>maks</sub> cos(kx − ωt)</div>
+              <div>B(x,t) = B<sub>maks</sub> cos(kx − ωt)</div>
+              <div class="text-indigo-700 font-semibold">c = E/B = 1/√(μ₀ε₀) ≈ 3,00 × 10⁸ m/s</div>
+            </div>
+            <p class="leading-relaxed text-[11px]">
+              Arah rambat dan aliran energi ditentukan oleh <strong>Vektor Poynting</strong> <span class="vec">S</span> = (1/μ₀)(<span class="vec">E</span> × <span class="vec">B</span>) sesuai kaidah tangan kanan.
+            </p>
+          </div>
+
+          <!-- Pembacaan Real-time di Sensor x₀ -->
+          <div class="bg-slate-900 text-white rounded-xl border border-slate-800 p-3 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+              <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Data Sensor di Titik x₀</h4>
+              <span class="text-[10px] font-mono text-amber-300">Sesaat &amp; Rata-rata</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 text-xs font-mono">
+              <div class="p-2 rounded-lg bg-slate-800/90 border border-orange-500/30">
+                <div class="text-[9px] text-orange-300 uppercase">Medan E(x₀,t)</div>
+                <div id="read-inst-e" class="text-xs font-bold text-orange-400 mt-0.5">+750.0 V/m</div>
+              </div>
+              <div class="p-2 rounded-lg bg-slate-800/90 border border-sky-500/30">
+                <div class="text-[9px] text-sky-300 uppercase">Medan B(x₀,t)</div>
+                <div id="read-inst-b" class="text-xs font-bold text-sky-400 mt-0.5">+2.50 µT</div>
+              </div>
+              <div class="p-2 rounded-lg bg-slate-800/90 border border-emerald-500/30">
+                <div class="text-[9px] text-emerald-300 uppercase">Fluks S(x₀,t)</div>
+                <div id="read-inst-s" class="text-xs font-bold text-emerald-400 mt-0.5">1492 W/m²</div>
+              </div>
+              <div class="p-2 rounded-lg bg-slate-800/90 border border-indigo-500/30">
+                <div class="text-[9px] text-indigo-300 uppercase">Intensitas I</div>
+                <div id="read-avg-i" class="text-xs font-bold text-indigo-300 mt-0.5">746 W/m²</div>
+              </div>
+            </div>
+
+            <div class="pt-1 space-y-1">
+              <div class="flex justify-between text-[10px]">
+                <span class="text-slate-300">Rapat Energi:</span>
+                <span id="read-energy-density" class="font-mono text-amber-300">2.49 µJ/m³</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                    <div id="bar-ue" class="h-full bg-orange-500 transition-all duration-75" style="width: 100%"></div>
+                  </div>
+                  <div class="text-[9px] text-orange-300 mt-0.5 font-mono">u<sub>E</sub> = ½ε₀E² (50%)</div>
+                </div>
+                <div>
+                  <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                    <div id="bar-ub" class="h-full bg-sky-500 transition-all duration-75" style="width: 100%"></div>
+                  </div>
+                  <div class="text-[9px] text-sky-300 mt-0.5 font-mono">u<sub>B</sub> = B²/2μ₀ (50%)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 5. BAGIAN BAWAH HORIZONTAL: Informasi Penting Tambahan & Pencegahan Miskonsepsi -->
+      <div class="bg-amber-50/95 border border-amber-200 rounded-xl p-3">
+        <div class="flex items-center gap-2 text-amber-950 font-bold text-xs mb-2">
+          <span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 text-[10px] font-extrabold uppercase">Catatan Penting &amp; Pencegahan Miskonsepsi</span>
+          <span>Hal Kritis pada Gelombang Elektromagnetik Datar</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] text-slate-700 leading-relaxed">
+          <div class="bg-white rounded-lg p-2.5 border border-amber-200/80">
+            <h4 class="font-bold text-slate-900 mb-0.5">1. Apakah <span class="vec">E</span> "Lebih Kuat" dari <span class="vec">B</span>?</h4>
+            <p>
+              Rasio <strong>E/B = c ≈ 3,00 × 10⁸ m/s</strong> besar bukan berarti medan listrik lebih kuat. Satuan E (V/m) dan B (T) berbeda. Secara fisis, <strong>rapat energi keduanya selalu sama persis (u<sub>E</sub> = u<sub>B</sub>)</strong>.
+            </p>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-amber-200/80">
+            <h4 class="font-bold text-slate-900 mb-0.5">2. Sefase (0°), Bukan Beda Fase 90°!</h4>
+            <p>
+              Pada gelombang berjalan, <span class="vec">E</span> dan <span class="vec">B</span> berosilasi <strong>sefase (0°)</strong>: mencapai puncak dan nol secara bersamaan sesuai hubungan <em>∂E/∂x = −∂B/∂t</em>.
+            </p>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-amber-200/80">
+            <h4 class="font-bold text-slate-900 mb-0.5">3. Makna "Gelombang Datar"</h4>
+            <p>
+              Gelombang EM bukan tali yang melengkung di ruang. Panah sinusoidal menyatakan nilai medan di sepanjang garis rambat, dan seluruh titik pada bidang datar tegak lurus arah rambat (<strong>muka gelombang</strong>) memiliki fase seragam.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODUL 2: PRODUKSI GELOMBANG OLEH ANTENA DIPOL & EKSPERIMEN HERTZ      -->
+    <!-- ===================================================================== -->
+    <section id="panel-antenna-hertz" class="module-panel hidden space-y-3">
+
+      <!-- SUB-MODE A: ANTENA DIPOL SETENGAH GELOMBANG -->
+      <div id="subpanel-dipole" class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <!-- 2. BLOK PANEL KIRI: Kontrol Antena Dipol (3 kolom) -->
+        <aside class="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-3">
+          <div class="border-b border-slate-100 pb-1.5">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Mode Eksperimen</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-sub2="dipole" class="sub2-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white shadow-sm transition cursor-pointer">
+                A. Antena Dipol
+              </button>
+              <button type="button" data-sub2="hertz" class="sub2-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                B. Uji Hertz
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-700 mb-1">Tampilan Zona Medan</span>
+            <div class="grid grid-cols-3 gap-1">
+              <button type="button" data-zone="all" class="zone-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white cursor-pointer">Semua</button>
+              <button type="button" data-zone="near" class="zone-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Dekat</button>
+              <button type="button" data-zone="far" class="zone-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Radiasi</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+              <label for="slider-rx-angle" class="text-slate-700">Sudut Antena Penerima (α)</label>
+              <span id="val-rx-angle" class="font-mono text-emerald-700 font-bold">0° (Sejajar E)</span>
+            </div>
+            <input id="slider-rx-angle" type="range" min="0" max="90" step="5" value="0" class="w-full" />
+            <p class="text-[10px] text-slate-500 mt-0.5">
+              Arus induksi maksimum saat sumbu penerima sejajar <span class="vec">E</span> (α = 0°).
+            </p>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+              <label for="slider-theta" class="text-slate-700">Sudut Pancaran Polar (θ)</label>
+              <span id="val-theta" class="font-mono text-amber-600 font-bold">90° (Maksimum)</span>
+            </div>
+            <input id="slider-theta" type="range" min="0" max="180" step="5" value="90" class="w-full" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-600 mt-0.5">
+              <span>Intensitas Relatif sin²θ:</span>
+              <span id="val-sin2" class="font-bold text-indigo-700">100.0%</span>
+            </div>
+          </div>
+
+          <div class="pt-1 border-t border-slate-100 flex flex-col gap-1.5 text-[11px]">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="chk-polar-lobe" type="checkbox" checked class="rounded text-amber-600" />
+              <span class="font-medium text-slate-700">Pola Lobus Intensitas I(θ)</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="chk-bfield-dots" type="checkbox" checked class="rounded text-sky-600" />
+              <span class="font-medium text-slate-700">Simbol <span class="vec">B</span> (⊙ keluar / ⊗ masuk)</span>
+            </label>
+          </div>
+        </aside>
+
+        <!-- 3. BLOK TENGAH: Animasi Simulasi Antena Dipol (6 kolom) -->
+        <div class="lg:col-span-6 bg-slate-900 rounded-xl border border-slate-800 shadow-md overflow-hidden">
+          <div class="px-3 py-2 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
+              Animasi Radiasi Antena Dipol (λ/2) &amp; Pola I(θ) ∝ sin²θ / r²
+            </span>
+            <span class="text-[10px] font-mono text-slate-400">Muatan Dipercepat</span>
+          </div>
+          <div class="canvas-container w-full">
+            <canvas id="canvas-dipole" class="w-full h-[380px] sm:h-[420px] block bg-slate-950"></canvas>
+          </div>
+        </div>
+
+        <!-- 4. BLOK KANAN: Penjelasan Konsep Antena Dipol (3 kolom) -->
+        <aside class="lg:col-span-3 space-y-2.5">
+          <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-2 text-[11px] text-slate-700">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900 border-b border-slate-100 pb-1.5">
+              Penjelasan Konsep Radiasi Dipol
+            </h3>
+            <p class="leading-relaxed">
+              Muatan diam atau arus tunak tidak memancarkan gelombang EM. <strong>Setiap kali muatan listrik dipercepat</strong> (osilasi bolak-balik di kedua batang dipol), energi dipancarkan sebagai gelombang elektromagnetik.
+            </p>
+            <p class="leading-relaxed">
+              Intensitas radiasi bervariasi sebagai <strong>I(θ) ∝ (sin²θ)/r²</strong>: maksimum pada bidang tegak lurus sumbu antena (θ = 90°) dan <strong>nol sepanjang sumbu antena</strong> (θ = 0° atau 180°).
+            </p>
+          </div>
+
+          <div class="bg-slate-900 text-white rounded-xl border border-slate-800 p-3 space-y-2 text-[11px]">
+            <h4 class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">
+              Zona Dekat vs Zona Radiasi
+            </h4>
+            <div class="p-2 rounded-lg bg-slate-800/90 border border-slate-700">
+              <div class="font-bold text-orange-300">Zona Medan Dekat (r ≪ λ):</div>
+              <p class="text-slate-300 leading-relaxed mt-0.5">
+                <span class="vec">E</span> dan <span class="vec">B</span> <strong>berbeda fase 90°</strong> (saat muatan di ujung maksimum, arus I = 0 sehingga B = 0) dan meluruh cepat (∝ 1/r³).
+              </p>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-800/90 border border-emerald-500/40">
+              <div class="font-bold text-emerald-300">Zona Radiasi Jauh:</div>
+              <p class="text-slate-300 leading-relaxed mt-0.5">
+                Induksi timbal balik membuat <span class="vec">E</span> dan <span class="vec">B</span> <strong>sefase (0°)</strong>, meluruh sebagai <strong>1/r</strong>, dan membawa energi <span class="vec">S</span> keluar secara kontinu.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- SUB-MODE B: EKSPERIMEN RESONANSI HERTZ -->
+      <div id="subpanel-hertz" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <!-- 2. BLOK PANEL KIRI: Kontrol Penalaan Hertz (3 kolom) -->
+        <aside class="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-3">
+          <div class="border-b border-slate-100 pb-1.5">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Mode Eksperimen</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-sub2="dipole" class="sub2-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                A. Antena Dipol
+              </button>
+              <button type="button" data-sub2="hertz" class="sub2-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white shadow-sm transition cursor-pointer">
+                B. Uji Hertz
+              </button>
+            </div>
+          </div>
+
+          <div class="p-2 rounded-lg bg-orange-50 border border-orange-200 text-[11px]">
+            <div class="flex justify-between font-semibold text-orange-900">
+              <span>Frekuensi Pemancar:</span>
+              <span class="font-mono font-bold">100.0 MHz</span>
+            </div>
+            <p class="text-[10px] text-orange-800 mt-0.5">
+              Ionisasi celah udara terjadi saat E &gt; 3 × 10⁶ V/m, menghasilkan osilasi LC frekuensi tinggi.
+            </p>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+              <label for="slider-hertz-tune" class="text-slate-700">Frekuensi Alami Penerima</label>
+              <span id="val-hertz-freq" class="font-mono text-sky-700 font-bold">100.0 MHz</span>
+            </div>
+            <input id="slider-hertz-tune" type="range" min="60" max="140" step="1" value="100" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+              <span>60 MHz</span>
+              <button id="btn-auto-tune" type="button" class="text-blue-600 hover:underline font-semibold cursor-pointer">Tala ke 100 MHz</button>
+              <span>140 MHz</span>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+            <div class="flex justify-between text-[11px] font-semibold">
+              <span class="text-slate-700">Amplitudo Induksi:</span>
+              <span id="val-hertz-amp" class="font-mono font-bold text-emerald-700">100%</span>
+            </div>
+            <div class="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
+              <div id="bar-hertz-res" class="h-full bg-emerald-500 transition-all duration-150" style="width: 100%"></div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- 3. BLOK TENGAH: Animasi Eksperimen Hertz (6 kolom) -->
+        <div class="lg:col-span-6 bg-slate-900 rounded-xl border border-slate-800 shadow-md overflow-hidden">
+          <div class="px-3 py-2 bg-slate-950/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">
+              Skema Eksperimen Heinrich Hertz (Pemancar &amp; Loop Penerima)
+            </span>
+            <span id="hertz-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              RESONANSI TERCAPAI • PERCIKAN TERDETEKSI
+            </span>
+          </div>
+          <div class="canvas-container w-full">
+            <canvas id="canvas-hertz" class="w-full h-[380px] sm:h-[420px] block bg-slate-950"></canvas>
+          </div>
+        </div>
+
+        <!-- 4. BLOK KANAN: Penjelasan Konsep Eksperimen Hertz (3 kolom) -->
+        <aside class="lg:col-span-3 space-y-2.5">
+          <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-2 text-[11px] text-slate-700">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900 border-b border-slate-100 pb-1.5">
+              Penjelasan Uji Hertz (1887)
+            </h3>
+            <p id="hertz-explanation" class="leading-relaxed">
+              Saat <strong>f<sub>penerima</sub> = f<sub>pemancar</sub></strong> (f = 1/2π√LC), terjadi <strong>resonansi</strong> sehingga muncul percikan listrik pada celah loop penerima tanpa kabel penghubung.
+            </p>
+            <p class="leading-relaxed">
+              Fenomena ini analog dengan garpu tala akustik yang ikut bergetar ketika garpu tala identik di dekatnya dibunyikan.
+            </p>
+          </div>
+
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-[11px] text-slate-700 space-y-1.5">
+            <h4 class="font-bold text-indigo-950">Bukti Eksperimental Gelombang EM</h4>
+            <p class="leading-relaxed">
+              Hertz menunjukkan gelombang ini mengalami <strong>pemantulan, pembiasan, interferensi, difraksi, dan polarisasi</strong> layaknya cahaya tampak, serta mengukur lajunya <strong>v = λf ≈ 3 × 10⁸ m/s = c</strong> menggunakan pola gelombang berdiri.
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 5. BAGIAN BAWAH HORIZONTAL: Informasi Penting Tambahan Modul 2 -->
+      <div class="bg-slate-200/70 border border-slate-300 rounded-xl p-3">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] text-slate-700">
+          <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+            <h4 class="font-bold text-slate-900 mb-0.5">Syarat Terjadinya Radiasi</h4>
+            <p>Muatan diam hanya menghasilkan medan listrik statis, dan arus tunak hanya menghasilkan medan magnet tetap. <strong>Percepatan muatan</strong> adalah syarat mutlak terbentuknya radiasi elektromagnetik.</p>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+            <h4 class="font-bold text-slate-900 mb-0.5">Orientasi Antena Penerima</h4>
+            <p>Respons penerima paling kuat jika batang antena dipasang <strong>sejajar dengan arah medan listrik <span class="vec">E</span></strong> gelombang datang, karena gaya listrik F = qE menggerakkan elektron sepanjang batang.</p>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+            <h4 class="font-bold text-slate-900 mb-0.5">Pengukuran Laju Gelombang Hertz</h4>
+            <p>Dengan memantulkan gelombang pada pelat logam, terbentuk simpul-simpul gelombang berdiri berjarak <strong>λ/2</strong> sehingga panjang gelombang λ dan laju <strong>v = λf</strong> dapat dihitung langsung.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODUL 3: ENERGI, INTENSITAS & TEKANAN RADIASI                         -->
+    <!-- ===================================================================== -->
+    <section id="panel-energy-pressure" class="module-panel hidden space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+        <!-- 2. BLOK PANEL KIRI: Kontrol Berkas & Permukaan (3 kolom) -->
+        <aside class="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-3">
+          <div class="border-b border-slate-100 pb-1.5">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Kontrol Radiasi &amp; Target</h2>
+          </div>
+
+          <!-- Intensitas Gelombang I = S_avg -->
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+              <label for="slider-intensity" class="text-slate-700">Intensitas (I = S<sub>avg</sub>)</label>
+              <span id="val-intensity" class="font-mono text-emerald-700 font-bold">1000 W/m²</span>
+            </div>
+            <input id="slider-intensity" type="range" min="100" max="2000" step="50" value="1000" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+              <span>100 W/m²</span>
+              <button id="btn-sun-preset" type="button" class="text-blue-600 hover:underline font-semibold cursor-pointer">Matahari di Bumi (1000)</button>
+            </div>
+          </div>
+
+          <!-- Koefisien Refleksi f -->
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+              <label for="slider-reflect" class="text-slate-700">Fraksi Pemantulan (f)</label>
+              <span id="val-reflect" class="font-mono text-indigo-700 font-bold">0.70 (70% Pantul)</span>
+            </div>
+            <input id="slider-reflect" type="range" min="0" max="1" step="0.05" value="0.70" class="w-full" />
+            <div class="grid grid-cols-3 gap-1 mt-1.5">
+              <button type="button" data-f="0" class="preset-f-btn px-1.5 py-1 rounded bg-slate-900 text-white text-[10px] font-semibold cursor-pointer">
+                f=0 Hitam
+              </button>
+              <button type="button" data-f="0.7" class="preset-f-btn px-1.5 py-1 rounded bg-slate-200 text-slate-800 text-[10px] font-semibold cursor-pointer">
+                f=0.70
+              </button>
+              <button type="button" data-f="1" class="preset-f-btn px-1.5 py-1 rounded bg-sky-100 text-sky-900 border border-sky-300 text-[10px] font-semibold cursor-pointer">
+                f=1 Cermin
+              </button>
+            </div>
+          </div>
+
+          <!-- Luas Permukaan Target A -->
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+              <label for="slider-area" class="text-slate-700">Luas Target (A)</label>
+              <span id="val-area" class="font-mono text-slate-800 font-bold">160 m²</span>
+            </div>
+            <input id="slider-area" type="range" min="1" max="200" step="1" value="160" class="w-full" />
+          </div>
+
+          <!-- Kontrol Aplikasi Debu Antarplanet -->
+          <div class="pt-2 border-t border-slate-100">
+            <div class="flex justify-between text-[11px] font-semibold mb-0.5">
+              <label for="slider-dust-r" class="text-slate-700">Jari-jari Debu Kosmik (r)</label>
+              <span id="val-dust-r" class="font-mono text-indigo-700 font-bold">0.15 µm</span>
+            </div>
+            <input id="slider-dust-r" type="range" min="0.05" max="1.00" step="0.01" value="0.15" class="w-full" />
+            <p class="text-[10px] text-slate-500 mt-0.5">Batas kritis penyapuan Matahari: r ≈ 0,20 µm.</p>
+          </div>
+        </aside>
+
+        <!-- 3. BLOK TENGAH: Animasi Tekanan Radiasi & Debu Tata Surya (6 kolom) -->
+        <div class="lg:col-span-6 space-y-2.5">
+          <div class="bg-slate-900 rounded-xl border border-slate-800 shadow-md overflow-hidden">
+            <div class="px-3 py-2 bg-slate-950/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                Animasi Transfer Momentum: P<sub>avg</sub> = (1 + f) · S<sub>avg</sub> / c
+              </span>
+              <span id="badge-surface-type" class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px] font-semibold border border-slate-700">
+                Permukaan: Refleksi Parsial (f = 0.70)
+              </span>
+            </div>
+            <div class="canvas-container w-full">
+              <canvas id="canvas-radiation-pressure" class="w-full h-[310px] sm:h-[340px] block bg-slate-950"></canvas>
+            </div>
+          </div>
+
+          <!-- Ringkasan Visual Perbandingan Gaya pada Debu Antarplanet -->
+          <div class="bg-white rounded-xl border border-slate-200 p-2.5 shadow-sm">
+            <div class="text-[11px] font-bold text-slate-900 mb-1.5">
+              Keseimbangan Gaya pada Debu Antarplanet (F<sub>rad</sub> ∝ r² vs F<sub>grav</sub> ∝ r³)
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+              <div class="p-2 rounded-lg bg-amber-50 border border-amber-200">
+                <div class="text-amber-800 font-semibold text-[10px]">Gaya Tekanan Radiasi</div>
+                <div id="dust-frad-rel" class="font-mono font-bold text-amber-900 mt-0.5">Rasio F_rad / F_grav ≈ 1.33×</div>
+              </div>
+              <div class="p-2 rounded-lg bg-sky-50 border border-sky-200">
+                <div class="text-sky-800 font-semibold text-[10px]">Gaya Gravitasi Matahari</div>
+                <div id="dust-fgrav-rel" class="font-mono font-bold text-sky-900 mt-0.5">Lebih kecil dari F_rad</div>
+              </div>
+              <div id="dust-verdict-box" class="p-2 rounded-lg bg-emerald-50 border border-emerald-200">
+                <div class="text-emerald-800 font-semibold text-[10px]">Status Orbit Partikel</div>
+                <div id="dust-verdict" class="font-bold text-emerald-900 mt-0.5">F_rad &gt; F_grav → Tersapu keluar!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. BLOK KANAN: Penjelasan Konsep & Besaran Terukur (3 kolom) -->
+        <aside class="lg:col-span-3 space-y-2.5">
+          <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-2 text-[11px] text-slate-700">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900 border-b border-slate-100 pb-1.5">
+              Penjelasan Energi &amp; Momentum
+            </h3>
+            <p class="leading-relaxed">
+              Gelombang elektromagnetik membawa energi sekaligus momentum linear. Penyerapan energi sebesar <em>T<sub>ER</sub></em> memindahkan momentum <strong>p = T<sub>ER</sub>/c</strong> (absorpsi total) hingga <strong>p = 2T<sub>ER</sub>/c</strong> (pemantulan total).
+            </p>
+            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[10px] text-slate-800 space-y-0.5">
+              <div>I = S<sub>avg</sub> = E<sub>maks</sub>B<sub>maks</sub>/(2μ₀) = c·u<sub>avg</sub></div>
+              <div>P<sub>avg</sub> = (1 + f) · S<sub>avg</sub> / c</div>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 text-white rounded-xl border border-slate-800 p-3 space-y-1.5 text-[11px] font-mono">
+            <h4 class="font-sans text-xs font-bold uppercase tracking-wider text-slate-300 border-b border-slate-800 pb-1">
+              Hasil Perhitungan
+            </h4>
+            <div class="flex justify-between py-0.5 border-b border-slate-800/80">
+              <span class="text-slate-400">Daya P<sub>avg</sub> = I·A:</span>
+              <span id="out-power" class="text-emerald-400 font-bold">1.60 × 10⁵ W</span>
+            </div>
+            <div class="flex justify-between py-0.5 border-b border-slate-800/80">
+              <span class="text-slate-400">Rapat u<sub>avg</sub> = I/c:</span>
+              <span id="out-uavg" class="text-amber-300 font-bold">3.33 × 10⁻⁶ J/m³</span>
+            </div>
+            <div class="flex justify-between py-0.5 border-b border-slate-800/80">
+              <span class="text-slate-400">Amplitudo E<sub>maks</sub>:</span>
+              <span id="out-emax-p" class="text-orange-400 font-bold">868 V/m</span>
+            </div>
+            <div class="flex justify-between py-0.5 border-b border-slate-800/80">
+              <span class="text-slate-400">Tekanan P<sub>rad</sub>:</span>
+              <span id="out-prad" class="text-sky-400 font-bold">5.67 × 10⁻⁶ N/m²</span>
+            </div>
+            <div class="flex justify-between py-0.5">
+              <span class="text-slate-400">Gaya F<sub>rad</sub> = P·A:</span>
+              <span id="out-frad" class="text-indigo-300 font-bold">9.07 × 10⁻⁴ N</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 5. BAGIAN BAWAH HORIZONTAL: Informasi Penting Tambahan Modul 3 -->
+      <div class="bg-amber-50/95 border border-amber-200 rounded-xl p-3">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] text-slate-700">
+          <div class="bg-white rounded-lg p-2.5 border border-amber-200/80">
+            <h4 class="font-bold text-slate-900 mb-0.5">1. Mengapa Layar Surya Dibuat Mengilap (f ≈ 1)?</h4>
+            <p>Permukaan hitam (<em>f = 0</em>) hanya menyerap momentum (<strong>P = I/c</strong>), sedangkan permukaan pemantul sempurna (<em>f = 1</em>) membalikkan arah momentum sehingga dorongan menjadi <strong>dua kali lipat (P = 2I/c)</strong>.</p>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-amber-200/80">
+            <h4 class="font-bold text-slate-900 mb-0.5">2. Mengapa Tata Surya Bersih dari Debu &lt; 0,2 µm?</h4>
+            <p>Karena gaya gravitasi berbanding lurus dengan massa/volume (<strong>∝ r³</strong>) sementara gaya tekanan radiasi berbanding lurus luas penampang (<strong>∝ r²</strong>), untuk partikel r &lt; 0,2 µm gaya tolak radiasi mengalahkan gravitasi Matahari.</p>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-amber-200/80">
+            <h4 class="font-bold text-slate-900 mb-0.5">3. Intensitas Berkas Laser Terfokus</h4>
+            <p>Pointer laser 3,0 mW berdiameter 2,0 mm memiliki intensitas <strong>S<sub>avg</sub> ≈ 955 W/m²</strong>—setara intensitas sinar Matahari di permukaan Bumi—sehingga sangat berbahaya jika diarahkan langsung ke mata.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODUL 4: SPEKTRUM GELOMBANG ELEKTROMAGNETIK                           -->
+    <!-- ===================================================================== -->
+    <section id="panel-spectrum" class="module-panel hidden space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+        <!-- 2. BLOK PANEL KIRI: Kontrol Spektrum & Lompat Cepat (3 kolom) -->
+        <aside class="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-3">
+          <div class="border-b border-slate-100 pb-1.5">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Kontrol Frekuensi &amp; λ</h2>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-1">
+              <label for="slider-log-freq" class="text-slate-700">Skala Logaritmik Frekuensi</label>
+              <span class="font-mono text-indigo-700 font-bold">10³ – 10²² Hz</span>
+            </div>
+            <input id="slider-log-freq" type="range" min="3" max="22" step="0.05" value="14.74" class="w-full" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
+              <span>10³ Hz</span>
+              <span>10¹⁴ Hz</span>
+              <span>10²² Hz</span>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-700 mb-1.5">Pilih Wilayah Spektrum:</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-logf="6" class="spec-jump px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold transition cursor-pointer text-left">Radio (AM/FM)</button>
+              <button type="button" data-logf="10" class="spec-jump px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold transition cursor-pointer text-left">Gel. Mikro</button>
+              <button type="button" data-logf="13" class="spec-jump px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-semibold transition cursor-pointer text-left">Inframerah (IR)</button>
+              <button type="button" data-logf="14.74" class="spec-jump px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition cursor-pointer text-left">Cahaya Tampak</button>
+              <button type="button" data-logf="15.7" class="spec-jump px-2 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-semibold transition cursor-pointer text-left">Ultraviolet (UV)</button>
+              <button type="button" data-logf="17.5" class="spec-jump px-2 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-semibold transition cursor-pointer text-left">Sinar-X</button>
+              <button type="button" data-logf="20.5" class="spec-jump col-span-2 px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold transition cursor-pointer text-center">Sinar Gamma (γ)</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- 3. BLOK TENGAH: Visualisasi Pita Spektrum & Animasi Gelombang (6 kolom) -->
+        <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 shadow-sm p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+            <div>
+              <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Pita Spektrum Elektromagnetik Kontinu</h2>
+              <p class="text-[11px] text-slate-500">Klik atau geser pada pita untuk membandingkan frekuensi (f) dan panjang gelombang (λ).</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono text-[11px]">
+              c = λ·f = 3.00 × 10⁸ m/s
+            </span>
+          </div>
+
+          <div class="canvas-container w-full">
+            <canvas id="canvas-spectrum" class="w-full h-[230px] sm:h-[260px] rounded-xl border border-slate-300 block cursor-pointer"></canvas>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+            <div class="p-2.5 rounded-lg bg-slate-900 text-white flex items-center justify-between">
+              <span class="text-[11px] text-slate-400">Frekuensi (f):</span>
+              <span id="spec-val-f" class="font-bold text-white">5.50 × 10¹⁴ Hz</span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-slate-900 text-white flex items-center justify-between">
+              <span class="text-[11px] text-slate-400">Panjang Gel. (λ):</span>
+              <span id="spec-val-l" class="font-bold text-sky-300">545 nm</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. BLOK KANAN: Penjelasan Daerah Spektrum Terpilih (3 kolom) -->
+        <aside class="lg:col-span-3 space-y-2.5">
+          <div class="bg-slate-900 text-white rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-1.5">
+              <span id="spec-band-title" class="text-xs font-extrabold text-emerald-400">Cahaya Tampak (Hijau)</span>
+              <span id="spec-color-swatch" class="w-5 h-5 rounded-full border-2 border-white shrink-0" style="background-color: #22c55e;"></span>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-800/90 border border-slate-700 text-[11px]">
+              <div class="text-slate-400 font-semibold text-[10px] uppercase mb-0.5">Pembanding Ukuran Fisik:</div>
+              <div id="spec-scale-desc" class="text-slate-100 leading-relaxed">Sebanding dengan ukuran bakteri (~400 nm Ungu hingga ~700 nm Merah).</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1.5 text-[11px] text-slate-700">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900 border-b border-slate-100 pb-1">
+              Mekanisme &amp; Sumber
+            </h3>
+            <p id="spec-mechanism" class="leading-relaxed">
+              Dihasilkan oleh penataan ulang elektron pada atom dan molekul. Mata manusia paling peka terhadap cahaya kuning-hijau di sekitar panjang gelombang 550 nm (5,5 × 10⁻⁷ m).
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 5. BAGIAN BAWAH HORIZONTAL: Catatan Ketelitian Konsep Spektrum -->
+      <div class="bg-amber-50/95 border border-amber-200 rounded-xl p-3">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] text-slate-700">
+          <div class="bg-white rounded-lg p-2.5 border border-amber-200/80">
+            <h4 class="font-bold text-slate-900 mb-0.5">1. Tidak Ada Batas Pemisah yang Tajam</h4>
+            <p>Semua gelombang elektromagnetik dihasilkan oleh percepatan muatan dan merambat pada laju <em>c</em> di ruang hampa. Wilayah yang berdekatan saling tumpang tindih; penamaan hanyalah klasifikasi praktis.</p>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-amber-200/80">
+            <h4 class="font-bold text-slate-900 mb-0.5">2. Miskonsepsi "Sinar Kalor" pada Inframerah</h4>
+            <p>Menyebut inframerah sebagai "sinar kalor" kurang tepat karena <strong>semua panjang gelombang EM</strong> membawa energi dan dapat menaikkan energi internal (suhu) benda saat diserap.</p>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-amber-200/80">
+            <h4 class="font-bold text-slate-900 mb-0.5">3. Lapisan Ozon &amp; Perlindungan Sinar UV</h4>
+            <p>Molekul ozon (O₃) di stratosfer menyerap sebagian besar radiasi UV Matahari yang berbahaya bagi jaringan hidup dan mengubahnya menjadi radiasi inframerah yang menghangatkan stratosfer.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer Sangat Ringkas -->
+  <footer class="max-w-[1600px] mx-auto px-3 sm:px-4 py-3 text-center text-[11px] text-slate-500 border-t border-slate-200/80">
+    Simulasi Interaktif Fisika Gelombang Elektromagnetik • Eko Sujarwanto • Pendidikan Fisika Universitas Siliwangi
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- LOGIKA SIMULASI 3D & 2D INTERAKTIF                                      -->
+  <!-- ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // Konstanta Fisika Fundamental (SI)
+      const C_LIGHT = 2.99792458e8;          // m/s
+      const MU_0 = 4 * Math.PI * 1e-7;       // T·m/A
+      const EPS_0 = 1 / (MU_0 * C_LIGHT * C_LIGHT); // C²/(N·m²)
+
+      // State Global Simulasi
+      const state = {
+        activeTab: 'plane-wave',
+        isPlaying: true,
+        speed: 1.0,
+        phaseTime: 0, // ωt dalam radian
+
+        // Modul 1: Gelombang Datar
+        orientation: 'px_ey_bz', // 'px_ey_bz' | 'ny_ex_bz' | 'pz_ex_by'
+        wavefrontMode: 'plane',  // 'plane' | 'rays'
+        eMax: 750,               // V/m
+        freqMHz: 40.0,           // MHz
+        probeXLambda: 0.0,       // posisi probe dalam kelipatan λ
+        showPoynting: true,
+        showEnvelopes: true,
+
+        // Modul 2: Antena Dipol & Hertz
+        sub2: 'dipole',          // 'dipole' | 'hertz'
+        dipoleZone: 'all',       // 'all' | 'near' | 'far'
+        rxAngleDeg: 0,           // derajat kemiringan antena penerima terhadap E
+        thetaDeg: 90,            // sudut observasi terhadap sumbu dipol
+        showPolarLobe: true,
+        showBFieldDots: true,
+        hertzTuneMHz: 100,       // frekuensi alami penerima Hertz (MHz)
+
+        // Modul 3: Energi & Tekanan Radiasi
+        intensity: 1000,         // W/m²
+        reflectivity: 0.70,      // f ∈ [0, 1]
+        area: 160,               // m²
+        dustRadiusUm: 0.15,      // µm
+
+        // Modul 4: Spektrum
+        logFreq: 14.74,          // log10(f dalam Hz)
+      };
+
+      // =====================================================================
+      // UTILITAS FORMAT ANGKA ILMIAH
+      // =====================================================================
+      function formatSci(val, unit = '', digits = 2) {
+        if (!isFinite(val) || val === 0) return `0 ${unit}`.trim();
+        const abs = Math.abs(val);
+        if (abs >= 0.01 && abs < 10000) {
+          return `${val.toFixed(digits)} ${unit}`.trim();
+        }
+        const exp = Math.floor(Math.log10(abs));
+        const mantissa = val / Math.pow(10, exp);
+        const supMap = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+        const expStr = String(exp).split('').map(ch => supMap[ch] || ch).join('');
+        return `${mantissa.toFixed(digits)} × 10${expStr} ${unit}`.trim();
+      }
+
+      function formatLength(meters) {
+        if (meters >= 1000) return `${(meters / 1000).toFixed(2)} km`;
+        if (meters >= 1) return `${meters.toFixed(2)} m`;
+        if (meters >= 1e-2) return `${(meters * 100).toFixed(2)} cm`;
+        if (meters >= 1e-3) return `${(meters * 1000).toFixed(2)} mm`;
+        if (meters >= 1e-6) return `${(meters * 1e6).toFixed(2)} µm`;
+        if (meters >= 1e-9) return `${(meters * 1e9).toFixed(1)} nm`;
+        if (meters >= 1e-12) return `${(meters * 1e12).toFixed(2)} pm`;
+        return `${(meters * 1e15).toFixed(2)} fm`;
+      }
+
+      // =====================================================================
+      // NAVIGASI TAB & KONTROL GLOBAL
+      // =====================================================================
+      const tabButtons = document.querySelectorAll('.tab-btn');
+      const modulePanels = document.querySelectorAll('.module-panel');
+
+      tabButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          state.activeTab = target;
+
+          tabButtons.forEach(b => {
+            const isActive = b.getAttribute('data-tab') === target;
+            b.className = isActive
+              ? 'tab-btn active-tab flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border text-left cursor-pointer bg-blue-600 text-white border-blue-400 shadow-sm'
+              : 'tab-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border text-left cursor-pointer bg-slate-800/75 text-slate-300 border-slate-700 hover:bg-slate-800 hover:text-white';
+            const badge = b.querySelector('span:first-child');
+            if (badge) {
+              badge.className = isActive
+                ? 'w-5 h-5 rounded bg-white/20 flex items-center justify-center font-mono text-[11px] font-bold shrink-0'
+                : 'w-5 h-5 rounded bg-slate-700 flex items-center justify-center font-mono text-[11px] font-bold shrink-0';
+            }
+          });
+
+          modulePanels.forEach(panel => {
+            panel.classList.toggle('hidden', panel.id !== `panel-${target}`);
+          });
+
+          handleAllResizes();
+        });
+      });
+
+      const btnPlayPause = document.getElementById('btn-play-pause');
+      const iconPlayPause = document.getElementById('icon-play-pause');
+      const labelPlayPause = document.getElementById('label-play-pause');
+
+      btnPlayPause.addEventListener('click', () => {
+        state.isPlaying = !state.isPlaying;
+        iconPlayPause.textContent = state.isPlaying ? '⏸' : '▶';
+        labelPlayPause.textContent = state.isPlaying ? 'Jeda' : 'Putar';
+      });
+
+      document.getElementById('btn-step').addEventListener('click', () => {
+        state.isPlaying = false;
+        iconPlayPause.textContent = '▶';
+        labelPlayPause.textContent = 'Putar';
+        state.phaseTime += (15 * Math.PI) / 180;
+        renderCurrentModule();
+      });
+
+      document.getElementById('sim-speed').addEventListener('change', (e) => {
+        state.speed = parseFloat(e.target.value) || 1.0;
+      });
+
+      // =====================================================================
+      // MODUL 1: VISUALISASI 3D THREE.JS (GELOMBANG DATAR)
+      // =====================================================================
+      let scene1, camera1, renderer1, waveGroup1;
+      let eArrows = [], bArrows = [], sArrows = [];
+      let eEnvelopeLine, bEnvelopeLine, wavefrontMesh, probeRingMesh;
+      let rayLinesGroup;
+
+      // Kontrol Kamera Orbit Manual (Mendukung Mouse & Layar Sentuh)
+      const camSpherical = { radius: 13.5, theta: 0.62, phi: 1.08 };
+      let isDraggingCam = false;
+      let prevPointer = { x: 0, y: 0 };
+
+      function updateCamera1Position() {
+        if (!camera1) return;
+        const sinPhi = Math.sin(camSpherical.phi);
+        camera1.position.x = camSpherical.radius * sinPhi * Math.cos(camSpherical.theta);
+        camera1.position.y = camSpherical.radius * Math.cos(camSpherical.phi);
+        camera1.position.z = camSpherical.radius * sinPhi * Math.sin(camSpherical.theta);
+        camera1.lookAt(0, 0, 0);
+      }
+
+      // Membuat sprite label teks 3D yang tajam untuk sumbu x, y, z
+      function createAxisLabelSprite(text, colorHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        ctx.font = 'bold 64px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = colorHex;
+        ctx.fillText(text, 64, 64);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(0.85, 0.85, 1);
+        return sprite;
+      }
+
+      function initThreeModule1() {
+        const container = document.getElementById('three-container-1');
+        if (!container) return;
+
+        scene1 = new THREE.Scene();
+        scene1.background = new THREE.Color(0x090d16);
+
+        const width = container.clientWidth || 640;
+        const height = container.clientHeight || 380;
+        camera1 = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+        updateCamera1Position();
+
+        renderer1 = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer1.setSize(width, height);
+        renderer1.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        container.appendChild(renderer1.domElement);
+
+        // Pencahayaan
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+        scene1.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
+        dirLight.position.set(8, 12, 10);
+        scene1.add(dirLight);
+
+        // Grid referensi tipis pada bidang xz
+        const gridHelper = new THREE.GridHelper(16, 16, 0x1e293b, 0x131c2e);
+        gridHelper.position.y = -2.6;
+        scene1.add(gridHelper);
+
+        // Sumbu Koordinat Kartesian Utama (x, y, z)
+        const axisLen = 6.2;
+        const axesGroup = new THREE.Group();
+        const mkAxis = (dir, color, label, pos) => {
+          const arrow = new THREE.ArrowHelper(dir, new THREE.Vector3(0, 0, 0), axisLen, color, 0.35, 0.2);
+          axesGroup.add(arrow);
+          const lbl = createAxisLabelSprite(label, '#' + color.toString(16).padStart(6, '0'));
+          lbl.position.copy(pos);
+          axesGroup.add(lbl);
+        };
+        mkAxis(new THREE.Vector3(1, 0, 0), 0x94a3b8, '+x', new THREE.Vector3(axisLen + 0.45, 0, 0));
+        mkAxis(new THREE.Vector3(0, 1, 0), 0x94a3b8, '+y', new THREE.Vector3(0, axisLen + 0.45, 0));
+        mkAxis(new THREE.Vector3(0, 0, 1), 0x94a3b8, '+z', new THREE.Vector3(0, 0, axisLen + 0.45));
+        scene1.add(axesGroup);
+
+        // Grup Gelombang yang dapat diorientasikan sesuai kaidah tangan kanan
+        waveGroup1 = new THREE.Group();
+        scene1.add(waveGroup1);
+
+        // Garis sumbu rambat utama di dalam waveGroup1 (sumbu lokal X)
+        const propLineGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-5.8, 0, 0),
+          new THREE.Vector3(5.8, 0, 0),
+        ]);
+        const propLine = new THREE.Line(propLineGeo, new THREE.LineBasicMaterial({ color: 0x475569 }));
+        waveGroup1.add(propLine);
+
+        // Muka Gelombang Datar (Bidang Translucent tegak lurus sumbu rambat lokal X)
+        const wfGeo = new THREE.PlaneGeometry(4.4, 4.4);
+        const wfMat = new THREE.MeshPhongMaterial({
+          color: 0x8b5cf6,
+          transparent: true,
+          opacity: 0.22,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        wavefrontMesh = new THREE.Mesh(wfGeo, wfMat);
+        wavefrontMesh.rotation.y = Math.PI / 2;
+        const wfEdges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(wfGeo),
+          new THREE.LineBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.75 })
+        );
+        wavefrontMesh.add(wfEdges);
+        waveGroup1.add(wavefrontMesh);
+
+        // Sinar-sinar sejajar (Rays) tegak lurus muka gelombang datar
+        rayLinesGroup = new THREE.Group();
+        const rayOffsets = [
+          [-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5], [0, -1.5], [0, 1.5]
+        ];
+        rayOffsets.forEach(([oy, oz]) => {
+          const rGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-5.5, oy, oz),
+            new THREE.Vector3(5.5, oy, oz),
+          ]);
+          const rLine = new THREE.Line(
+            rGeo,
+            new THREE.LineDashedMaterial({ color: 0x6366f1, dashSize: 0.3, gapSize: 0.2, transparent: true, opacity: 0.45 })
+          );
+          rLine.computeLineDistances();
+          rayLinesGroup.add(rLine);
+        });
+        waveGroup1.add(rayLinesGroup);
+
+        // Cincin Probe Sensor di x₀
+        const ringGeo = new THREE.RingGeometry(0.18, 0.28, 32);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+        probeRingMesh = new THREE.Mesh(ringGeo, ringMat);
+        probeRingMesh.rotation.y = Math.PI / 2;
+        waveGroup1.add(probeRingMesh);
+
+        // Membuat 49 panah vektor E (lokal Y) dan B (lokal Z) sepanjang [-5.4, 5.4]
+        const numSamples = 49;
+        for (let i = 0; i < numSamples; i++) {
+          const xPos = -5.4 + (10.8 * i) / (numSamples - 1);
+          const origin = new THREE.Vector3(xPos, 0, 0);
+
+          const eArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), origin, 1, 0xf97316, 0.22, 0.13);
+          const bArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), origin, 1, 0x38bdf8, 0.22, 0.13);
+          waveGroup1.add(eArrow);
+          waveGroup1.add(bArrow);
+          eArrows.push({ arrow: eArrow, x: xPos });
+          bArrows.push({ arrow: bArrow, x: xPos });
+        }
+
+        // Membuat 13 panah Vektor Poynting S (sepanjang arah rambat lokal +X)
+        const numPoynting = 13;
+        for (let i = 0; i < numPoynting; i++) {
+          const xPos = -5.0 + (10.0 * i) / (numPoynting - 1);
+          const sArrow = new THREE.ArrowHelper(
+            new THREE.Vector3(1, 0, 0),
+            new THREE.Vector3(xPos, 0, 0),
+            0.7,
+            0x10b981,
+            0.22,
+            0.14
+          );
+          waveGroup1.add(sArrow);
+          sArrows.push({ arrow: sArrow, x: xPos });
+        }
+
+        // Kurva Selubung Sinusoidal E dan B
+        const envPointsCount = 140;
+        const eEnvGeo = new THREE.BufferGeometry();
+        eEnvGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(envPointsCount * 3), 3));
+        eEnvelopeLine = new THREE.Line(eEnvGeo, new THREE.LineBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85 }));
+        waveGroup1.add(eEnvelopeLine);
+
+        const bEnvGeo = new THREE.BufferGeometry();
+        bEnvGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(envPointsCount * 3), 3));
+        bEnvelopeLine = new THREE.Line(bEnvGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }));
+        waveGroup1.add(bEnvelopeLine);
+
+        // Interaksi Mouse & Touch pada Kanvas 3D
+        const domEl = renderer1.domElement;
+        domEl.addEventListener('pointerdown', (e) => {
+          isDraggingCam = true;
+          prevPointer = { x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!isDraggingCam) return;
+          const dx = e.clientX - prevPointer.x;
+          const dy = e.clientY - prevPointer.y;
+          prevPointer = { x: e.clientX, y: e.clientY };
+          camSpherical.theta += dx * 0.008;
+          camSpherical.phi = Math.max(0.2, Math.min(Math.PI - 0.2, camSpherical.phi - dy * 0.008));
+          updateCamera1Position();
+        });
+        window.addEventListener('pointerup', () => {
+          isDraggingCam = false;
+        });
+        domEl.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          camSpherical.radius = Math.max(6.5, Math.min(22, camSpherical.radius + e.deltaY * 0.008));
+          updateCamera1Position();
+        }, { passive: false });
+
+        document.getElementById('btn-reset-cam-1').addEventListener('click', () => {
+          camSpherical.radius = 13.5;
+          camSpherical.theta = 0.62;
+          camSpherical.phi = 1.08;
+          updateCamera1Position();
+        });
+      }
+
+      // Mengatur rotasi grup gelombang 3D agar sesuai preset Kaidah Tangan Kanan
+      function applyWaveOrientation() {
+        if (!waveGroup1) return;
+        const rhrReadout = document.getElementById('rhr-readout');
+
+        if (state.orientation === 'px_ey_bz') {
+          // Lokal (+X, +Y, +Z) -> Dunia (+x, +y, +z)
+          waveGroup1.rotation.set(0, 0, 0);
+          rhrReadout.innerHTML = 'Kaidah Tangan Kanan: <span class="text-orange-400 font-bold">±ĵ (E)</span> × <span class="text-sky-400 font-bold">±k̂ (B)</span> = <span class="text-emerald-400 font-bold">+î (arah c)</span>';
+        } else if (state.orientation === 'ny_ex_bz') {
+          // Lokal +X -> Dunia -y; Lokal +Y -> Dunia +x; Lokal +Z -> Dunia +z
+          // Rotasi -90° mengelilingi sumbu Z: (1,0,0)->(0,-1,0), (0,1,0)->(1,0,0), (0,0,1)->(0,0,1)
+          waveGroup1.rotation.set(0, 0, -Math.PI / 2);
+          rhrReadout.innerHTML = 'Kaidah Tangan Kanan: <span class="text-orange-400 font-bold">±î (E)</span> × <span class="text-sky-400 font-bold">±k̂ (B)</span> = <span class="text-emerald-400 font-bold">−ĵ (arah c)</span>';
+        } else if (state.orientation === 'pz_ex_by') {
+          // Lokal +X -> Dunia +z; Lokal +Y -> Dunia +x; Lokal +Z -> Dunia +y
+          // Matriks: X'=(0,0,1), Y'=(1,0,0), Z'=(0,1,0) -> Euler YXZ / Quaternion
+          const m = new THREE.Matrix4().makeBasis(
+            new THREE.Vector3(0, 0, 1),
+            new THREE.Vector3(1, 0, 0),
+            new THREE.Vector3(0, 1, 0)
+          );
+          waveGroup1.quaternion.setFromRotationMatrix(m);
+          rhrReadout.innerHTML = 'Kaidah Tangan Kanan: <span class="text-orange-400 font-bold">±î (E)</span> × <span class="text-sky-400 font-bold">±ĵ (B)</span> = <span class="text-emerald-400 font-bold">+k̂ (arah c)</span>';
+        }
+      }
+
+      function updateAndRenderModule1() {
+        if (!renderer1 || !scene1 || !camera1) return;
+
+        // Skala panjang gelombang visual (agar perubahan f terlihat jelas namun proporsional)
+        const visualLambda = 5.4 * (40 / state.freqMHz); // pada 40 MHz -> 5.4 unit (2 panjang gelombang dalam [-5.4, 5.4])
+        const kVis = (2 * Math.PI) / visualLambda;
+        const visualAmp = 0.45 + (state.eMax / 1500) * 1.65; // skala amplitudo visual
+
+        // Update panah E dan B
+        for (let i = 0; i < eArrows.length; i++) {
+          const itemE = eArrows[i];
+          const itemB = bArrows[i];
+          const phase = kVis * itemE.x - state.phaseTime;
+          const val = Math.cos(phase);
+          const mag = Math.abs(val) * visualAmp;
+
+          if (mag < 0.03) {
+            itemE.arrow.visible = false;
+            itemB.arrow.visible = false;
+          } else {
+            itemE.arrow.visible = true;
+            itemB.arrow.visible = true;
+            const sign = val >= 0 ? 1 : -1;
+            itemE.arrow.setDirection(new THREE.Vector3(0, sign, 0));
+            itemE.arrow.setLength(mag, Math.min(0.24, mag * 0.35), Math.min(0.14, mag * 0.22));
+
+            itemB.arrow.setDirection(new THREE.Vector3(0, 0, sign));
+            itemB.arrow.setLength(mag, Math.min(0.24, mag * 0.35), Math.min(0.14, mag * 0.22));
+          }
+        }
+
+        // Update panah Vektor Poynting S (sebanding dengan cos²(kx - ωt) >= 0)
+        for (let i = 0; i < sArrows.length; i++) {
+          const itemS = sArrows[i];
+          if (!state.showPoynting) {
+            itemS.arrow.visible = false;
+            continue;
+          }
+          const phase = kVis * itemS.x - state.phaseTime;
+          const cosVal = Math.cos(phase);
+          const sFactor = cosVal * cosVal; // selalu non-negatif!
+          const sLen = sFactor * 0.85;
+          if (sLen < 0.05) {
+            itemS.arrow.visible = false;
+          } else {
+            itemS.arrow.visible = true;
+            itemS.arrow.setLength(sLen, Math.min(0.2, sLen * 0.45), Math.min(0.12, sLen * 0.28));
+          }
+        }
+
+        // Update Kurva Selubung Sinusoidal
+        eEnvelopeLine.visible = state.showEnvelopes;
+        bEnvelopeLine.visible = state.showEnvelopes;
+        if (state.showEnvelopes) {
+          const ePos = eEnvelopeLine.geometry.attributes.position.array;
+          const bPos = bEnvelopeLine.geometry.attributes.position.array;
+          const count = ePos.length / 3;
+          for (let i = 0; i < count; i++) {
+            const x = -5.4 + (10.8 * i) / (count - 1);
+            const y = Math.cos(kVis * x - state.phaseTime) * visualAmp;
+            ePos[i * 3] = x;
+            ePos[i * 3 + 1] = y;
+            ePos[i * 3 + 2] = 0;
+
+            bPos[i * 3] = x;
+            bPos[i * 3 + 1] = 0;
+            bPos[i * 3 + 2] = y;
+          }
+          eEnvelopeLine.geometry.attributes.position.needsUpdate = true;
+          bEnvelopeLine.geometry.attributes.position.needsUpdate = true;
+        }
+
+        // Update posisi Muka Gelombang Datar (bergerak bersama puncak fase konstan)
+        const wfTravel = ((state.phaseTime / kVis) % visualLambda);
+        const wfX = -2.7 + wfTravel;
+        wavefrontMesh.position.x = wfX;
+        rayLinesGroup.visible = state.wavefrontMode === 'rays';
+
+        // Update posisi Cincin Probe Sensor
+        const probeWorldX = Math.max(-5.2, Math.min(5.2, state.probeXLambda * visualLambda));
+        probeRingMesh.position.x = probeWorldX;
+
+        renderer1.render(scene1, camera1);
+
+        // Update Perhitungan Numerik & Grafik 2D Sinkron
+        updateModule1TelemetryAndGraphs(kVis, probeWorldX);
+      }
+
+      function updateModule1TelemetryAndGraphs(kVis, probeWorldX) {
+        const freqHz = state.freqMHz * 1e6;
+        const lambdaM = C_LIGHT / freqHz;
+        const bMax = state.eMax / C_LIGHT;
+
+        document.getElementById('val-emax').textContent = `${state.eMax} V/m`;
+        document.getElementById('val-bmax').textContent = formatSci(bMax, 'T', 2);
+        document.getElementById('val-freq1').textContent = `${state.freqMHz.toFixed(1)} MHz`;
+        document.getElementById('val-lambda1').textContent = `${lambdaM.toFixed(2)} m`;
+        document.getElementById('val-probe').textContent = `${state.probeXLambda.toFixed(2)} λ`;
+
+        // Fase dan nilai sesaat di posisi probe
+        const phaseRad = kVis * probeWorldX - state.phaseTime;
+        const phaseDeg = (((phaseRad * 180) / Math.PI) % 360 + 360) % 360;
+        const cosP = Math.cos(phaseRad);
+
+        const instE = state.eMax * cosP;
+        const instB = bMax * cosP;
+        const instS = (instE * instB) / MU_0; // W/m²
+        const avgI = (state.eMax * bMax) / (2 * MU_0);
+        const uE = 0.5 * EPS_0 * instE * instE; // J/m³
+
+        document.getElementById('probe-phase-readout').textContent = `Fase di Probe (kx₀ − ωt) = ${phaseDeg.toFixed(1)}°`;
+        document.getElementById('read-inst-e').textContent = `${instE >= 0 ? '+' : ''}${instE.toFixed(1)} V/m`;
+        document.getElementById('read-inst-b').textContent = `${instB >= 0 ? '+' : ''}${(instB * 1e6).toFixed(2)} µT`;
+        document.getElementById('read-inst-s').textContent = `${instS.toFixed(1)} W/m²`;
+        document.getElementById('read-avg-i').textContent = `${avgI.toFixed(1)} W/m²`;
+        document.getElementById('read-energy-density').textContent = `${formatSci(uE, 'J/m³', 2)} masing-masing`;
+
+        const pctEnergy = Math.round(cosP * cosP * 100);
+        document.getElementById('bar-ue').style.width = `${pctEnergy}%`;
+        document.getElementById('bar-ub').style.width = `${pctEnergy}%`;
+
+        // Gambar Grafik Osiloskop 2D
+        drawWaveGraphs2D(kVis, probeWorldX);
+      }
+
+      function drawWaveGraphs2D(kVis, probeWorldX) {
+        const canvas = document.getElementById('canvas-wave-graphs');
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+          canvas.width = Math.round(rect.width * dpr);
+          canvas.height = Math.round(rect.height * dpr);
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const W = rect.width;
+        const H = rect.height;
+
+        ctx.fillStyle = '#070b14';
+        ctx.fillRect(0, 0, W, H);
+
+        const padL = 48, padR = 16, padT = 16, padB = 22;
+        const plotW = W - padL - padR;
+        const midSplit = H * 0.52;
+
+        // Pembatas horizontal antara grafik medan dan grafik rapat energi
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, midSplit);
+        ctx.lineTo(W - padR, midSplit);
+        ctx.stroke();
+
+        // Grafik Atas: E(x,t)/E_max dan B(x,t)/B_max (Sefase 0°)
+        const topCenterY = padT + (midSplit - padT - 10) * 0.5;
+        const topAmp = (midSplit - padT - 14) * 0.46;
+
+        ctx.strokeStyle = '#334155';
+        ctx.beginPath();
+        ctx.moveTo(padL, topCenterY);
+        ctx.lineTo(W - padR, topCenterY);
+        ctx.stroke();
+
+        // Kurva E ternormalisasi (Oranye solid)
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let px = 0; px <= plotW; px += 2) {
+          const xWorld = -5.4 + (10.8 * px) / plotW;
+          const yVal = Math.cos(kVis * xWorld - state.phaseTime);
+          const py = topCenterY - yVal * topAmp;
+          if (px === 0) ctx.moveTo(padL + px, py);
+          else ctx.lineTo(padL + px, py);
+        }
+        ctx.stroke();
+
+        // Kurva B ternormalisasi (Biru putus-putus, tepat berimpit karena sefase 0°!)
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        for (let px = 0; px <= plotW; px += 2) {
+          const xWorld = -5.4 + (10.8 * px) / plotW;
+          const yVal = Math.cos(kVis * xWorld - state.phaseTime);
+          const py = topCenterY - yVal * topAmp;
+          if (px === 0) ctx.moveTo(padL + px, py);
+          else ctx.lineTo(padL + px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Grafik Bawah: Rapat Energi u_E = u_B = ½ε₀E² ∝ cos²(kx - ωt)
+        const botBaseY = H - padB;
+        const botHeight = botBaseY - (midSplit + 14);
+
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(padL, botBaseY);
+        for (let px = 0; px <= plotW; px += 2) {
+          const xWorld = -5.4 + (10.8 * px) / plotW;
+          const c = Math.cos(kVis * xWorld - state.phaseTime);
+          const py = botBaseY - (c * c) * botHeight;
+          ctx.lineTo(padL + px, py);
+        }
+        ctx.lineTo(padL + plotW, botBaseY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let px = 0; px <= plotW; px += 2) {
+          const xWorld = -5.4 + (10.8 * px) / plotW;
+          const c = Math.cos(kVis * xWorld - state.phaseTime);
+          const py = botBaseY - (c * c) * botHeight;
+          if (px === 0) ctx.moveTo(padL + px, py);
+          else ctx.lineTo(padL + px, py);
+        }
+        ctx.stroke();
+
+        // Garis Rata-rata Intensitas I = S_avg (setengah puncak)
+        const avgY = botBaseY - 0.5 * botHeight;
+        ctx.strokeStyle = '#fbbf24';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, avgY);
+        ctx.lineTo(W - padR, avgY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Garis Vertikal Penanda Posisi Probe x₀
+        const probePx = padL + ((probeWorldX + 5.4) / 10.8) * plotW;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(probePx, padT);
+        ctx.lineTo(probePx, botBaseY);
+        ctx.stroke();
+
+        // Label Teks pada Grafik
+        ctx.font = '600 11px Inter, sans-serif';
+        ctx.fillStyle = '#fdba74';
+        ctx.fillText('E/Eₘₐₖₛ (Oranye) & B/Bₘₐₖₛ (Biru) — Berimpit Sefase (Δφ = 0°)', padL + 6, padT + 11);
+
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillText('uₑ = uᵦ ∝ cos²(kx−ωt) ≥ 0', padL + 6, midSplit + 13);
+
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('Rata-rata (I = S_avg)', W - padR - 122, avgY - 4);
+        ctx.fillText('x₀', probePx + 4, padT + 11);
+
+        ctx.restore();
+      }
+
+      // Event Listeners Kontrol Modul 1
+      document.getElementById('select-orientation').addEventListener('change', (e) => {
+        state.orientation = e.target.value;
+        applyWaveOrientation();
+        updateAndRenderModule1();
+      });
+
+      document.querySelectorAll('.wf-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.wavefrontMode = btn.getAttribute('data-wf');
+          document.querySelectorAll('.wf-btn').forEach(b => {
+            const act = b.getAttribute('data-wf') === state.wavefrontMode;
+            b.className = act
+              ? 'wf-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold border bg-indigo-600 text-white border-indigo-600 transition cursor-pointer'
+              : 'wf-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold border bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100 transition cursor-pointer';
+          });
+          updateAndRenderModule1();
+        });
+      });
+
+      document.getElementById('slider-emax').addEventListener('input', (e) => {
+        state.eMax = parseFloat(e.target.value);
+        updateAndRenderModule1();
+      });
+
+      document.getElementById('slider-freq1').addEventListener('input', (e) => {
+        state.freqMHz = parseFloat(e.target.value);
+        updateAndRenderModule1();
+      });
+
+      document.getElementById('slider-probe').addEventListener('input', (e) => {
+        state.probeXLambda = parseFloat(e.target.value);
+        updateAndRenderModule1();
+      });
+
+      document.getElementById('chk-poynting-arrows').addEventListener('change', (e) => {
+        state.showPoynting = e.target.checked;
+        updateAndRenderModule1();
+      });
+
+      document.getElementById('chk-envelopes').addEventListener('change', (e) => {
+        state.showEnvelopes = e.target.checked;
+        updateAndRenderModule1();
+      });
+
+      // =====================================================================
+      // MODUL 2: ANTENA DIPOL SETENGAH GELOMBANG & EKSPERIMEN HERTZ
+      // =====================================================================
+      document.querySelectorAll('.sub2-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sub2 = btn.getAttribute('data-sub2');
+          document.querySelectorAll('.sub2-btn').forEach(b => {
+            const act = b.getAttribute('data-sub2') === state.sub2;
+            b.className = act
+              ? 'sub2-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white shadow-sm transition cursor-pointer'
+              : 'sub2-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer';
+          });
+          document.getElementById('subpanel-dipole').classList.toggle('hidden', state.sub2 !== 'dipole');
+          document.getElementById('subpanel-hertz').classList.toggle('hidden', state.sub2 !== 'hertz');
+          renderModule2();
+        });
+      });
+
+      document.querySelectorAll('.zone-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.dipoleZone = btn.getAttribute('data-zone');
+          document.querySelectorAll('.zone-btn').forEach(b => {
+            const act = b.getAttribute('data-zone') === state.dipoleZone;
+            b.className = act
+              ? 'zone-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white cursor-pointer'
+              : 'zone-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
+          });
+          renderModule2();
+        });
+      });
+
+      document.getElementById('slider-rx-angle').addEventListener('input', (e) => {
+        state.rxAngleDeg = parseInt(e.target.value, 10);
+        const lbl = state.rxAngleDeg === 0
+          ? '0° (Sejajar E — Maks)'
+          : state.rxAngleDeg === 90
+            ? '90° (Tegak Lurus E — Nol)'
+            : `${state.rxAngleDeg}°`;
+        document.getElementById('val-rx-angle').textContent = lbl;
+        renderModule2();
+      });
+
+      document.getElementById('slider-theta').addEventListener('input', (e) => {
+        state.thetaDeg = parseInt(e.target.value, 10);
+        const rad = (state.thetaDeg * Math.PI) / 180;
+        const sin2 = Math.pow(Math.sin(rad), 2);
+        const note = (state.thetaDeg === 0 || state.thetaDeg === 180)
+          ? ' (Sumbu Antena — Nol)'
+          : state.thetaDeg === 90
+            ? ' (Maksimum)'
+            : '';
+        document.getElementById('val-theta').textContent = `${state.thetaDeg}°${note}`;
+        document.getElementById('val-sin2').textContent = `${(sin2 * 100).toFixed(1)}%`;
+        renderModule2();
+      });
+
+      document.getElementById('chk-polar-lobe').addEventListener('change', (e) => {
+        state.showPolarLobe = e.target.checked;
+        renderModule2();
+      });
+
+      document.getElementById('chk-bfield-dots').addEventListener('change', (e) => {
+        state.showBFieldDots = e.target.checked;
+        renderModule2();
+      });
+
+      document.getElementById('slider-hertz-tune').addEventListener('input', (e) => {
+        state.hertzTuneMHz = parseInt(e.target.value, 10);
+        renderModule2();
+      });
+
+      document.getElementById('btn-auto-tune').addEventListener('click', () => {
+        state.hertzTuneMHz = 100;
+        document.getElementById('slider-hertz-tune').value = 100;
+        renderModule2();
+      });
+
+      function renderModule2() {
+        if (state.sub2 === 'dipole') {
+          drawDipoleSimulation();
+        } else {
+          drawHertzSimulation();
+        }
+      }
+
+      function drawDipoleSimulation() {
+        const canvas = document.getElementById('canvas-dipole');
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+          canvas.width = Math.round(rect.width * dpr);
+          canvas.height = Math.round(rect.height * dpr);
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const W = rect.width;
+        const H = rect.height;
+
+        ctx.fillStyle = '#070b14';
+        ctx.fillRect(0, 0, W, H);
+
+        // Titik pusat antena dipol (agak ke kiri agar zona radiasi jauh dan penerima di kanan terlihat jelas)
+        const cx = W * 0.32;
+        const cy = H * 0.50;
+        const rodLen = Math.min(H * 0.22, 92);
+
+        // Batas visual Zona Dekat vs Zona Radiasi Jauh
+        const nearRadius = Math.min(W, H) * 0.24;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, nearRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 10px Inter, sans-serif';
+        ctx.fillText('Batas Zona Dekat (r ≪ λ)', cx - 54, cy - nearRadius - 6);
+        ctx.restore();
+
+        // Pola Lobus Polar Intensitas I(θ) ∝ sin²θ (θ diukur dari sumbu vertikal antena)
+        if (state.showPolarLobe) {
+          const lobeMaxR = Math.min(W * 0.26, H * 0.42);
+          ctx.save();
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let deg = 0; deg <= 360; deg += 2) {
+            const th = (deg * Math.PI) / 180; // dari sumbu vertikal (+y ke atas)
+            const r = lobeMaxR * Math.pow(Math.sin(th), 2);
+            const px = cx + r * Math.sin(th);
+            const py = cy - r * Math.cos(th);
+            if (deg === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Garis arah sudut observasi θ dan Vektor Poynting S(θ)
+          const selTh = (state.thetaDeg * Math.PI) / 180;
+          const selSin2 = Math.pow(Math.sin(selTh), 2);
+          const sR = lobeMaxR * selSin2;
+          const sx = cx + sR * Math.sin(selTh);
+          const sy = cy - sR * Math.cos(selTh);
+
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+
+          if (selSin2 > 0.04) {
+            // Kepala panah S
+            const ang = Math.atan2(sy - cy, sx - cx);
+            ctx.fillStyle = '#34d399';
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx - 10 * Math.cos(ang - 0.35), sy - 10 * Math.sin(ang - 0.35));
+            ctx.lineTo(sx - 10 * Math.cos(ang + 0.35), sy - 10 * Math.sin(ang + 0.35));
+            ctx.closePath();
+            ctx.fill();
+            ctx.font = 'bold 11px JetBrains Mono, monospace';
+            ctx.fillText(`S(θ=${state.thetaDeg}°)`, sx + 6, sy - 4);
+          } else {
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = 'bold 11px Inter, sans-serif';
+            ctx.fillText('Radiasi = 0 sepanjang sumbu!', cx + 10, cy - rodLen - 16);
+          }
+          ctx.restore();
+        }
+
+        // Gelombang Radiasi Terlepas (Lingkaran Medan Listrik & Medan Magnet Zona Jauh)
+        const qOsc = Math.cos(state.phaseTime);      // Muatan di ujung batang
+        const iOsc = -Math.sin(state.phaseTime);     // Arus listrik (beda fase 90° dengan q!)
+
+        if (state.dipoleZone !== 'near') {
+          const maxWaveR = W * 0.65;
+          const spacing = 68;
+          const offset = ((state.phaseTime / (2 * Math.PI)) * spacing) % spacing;
+
+          for (let r = nearRadius + offset; r < maxWaveR; r += spacing) {
+            const kR = (2 * Math.PI * (r - nearRadius)) / spacing;
+            const fieldSign = Math.cos(kR - state.phaseTime);
+            const alpha = Math.max(0.15, 1 - r / maxWaveR);
+
+            // Busur muka gelombang radiasi (kuat di sekitar ekuator θ = 90°)
+            ctx.strokeStyle = fieldSign >= 0
+              ? `rgba(249, 115, 22, ${alpha * 0.75})`
+              : `rgba(251, 146, 60, ${alpha * 0.45})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, -Math.PI * 0.38, Math.PI * 0.38);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, Math.PI * 0.62, Math.PI * 1.38);
+            ctx.stroke();
+
+            // Panah arah E tangensial dan titik/silang B di sisi kanan (sefase 0° di zona radiasi!)
+            if (Math.abs(fieldSign) > 0.25) {
+              const ex = cx + r;
+              const ey = cy;
+              const arrowH = fieldSign * 22;
+
+              // Vektor E vertikal
+              ctx.strokeStyle = `rgba(249, 115, 22, ${alpha})`;
+              ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              ctx.moveTo(ex, ey - arrowH * 0.5);
+              ctx.lineTo(ex, ey + arrowH * 0.5);
+              ctx.stroke();
+
+              const tipY = ey + arrowH * 0.5;
+              const dirY = fieldSign >= 0 ? 1 : -1;
+              ctx.fillStyle = `rgba(249, 115, 22, ${alpha})`;
+              ctx.beginPath();
+              ctx.moveTo(ex, tipY);
+              ctx.lineTo(ex - 4, tipY - dirY * 6);
+              ctx.lineTo(ex + 4, tipY - dirY * 6);
+              ctx.closePath();
+              ctx.fill();
+
+              // Simbol B (⊙ atau ⊗) tepat di titik yang sama -> SEFASE dengan E!
+              if (state.showBFieldDots) {
+                drawBSymbol(ctx, ex + 12, ey, fieldSign < 0, alpha);
+              }
+            }
+          }
+        }
+
+        // Loop Medan Listrik Zona Dekat (sebanding dengan q(t) = cos(ωt))
+        if (state.dipoleZone !== 'far') {
+          const nearAlpha = Math.min(0.9, Math.abs(qOsc) * 0.95);
+          if (nearAlpha > 0.08) {
+            ctx.strokeStyle = `rgba(249, 115, 22, ${nearAlpha})`;
+            ctx.lineWidth = 1.8;
+            [0.45, 0.72, 0.96].forEach(scale => {
+              const rx = nearRadius * scale * 0.75;
+              const ry = rodLen * (0.75 + scale * 0.35);
+              // Loop kanan & kiri
+              [-1, 1].forEach(side => {
+                ctx.beginPath();
+                ctx.ellipse(cx + side * rx * 0.45, cy, rx * 0.55, ry, 0, -Math.PI / 2, Math.PI / 2, side < 0);
+                ctx.stroke();
+              });
+            });
+          }
+
+          // Simbol B Zona Dekat di dekat titik tengah antena (sebanding dengan arus I(t) = -sin(ωt))
+          if (state.showBFieldDots && Math.abs(iOsc) > 0.12) {
+            const bAlpha = Math.abs(iOsc);
+            // Aturan tangan kanan pada kawat berarus: jika arus ke atas (iOsc > 0), kanan masuk (⊗), kiri keluar (⊙)
+            drawBSymbol(ctx, cx + 26, cy, iOsc > 0, bAlpha);
+            drawBSymbol(ctx, cx - 26, cy, iOsc < 0, bAlpha);
+          }
+        }
+
+        // Menggambar Dua Batang Konduktor Antena Dipol (λ/4 atas & bawah) & Sumber AC
+        const rodW = 12;
+        const gap = 16;
+
+        // Warna batang atas & bawah bergantung pada polaritas muatan q(t)
+        const topColor = qOsc >= 0 ? '#ef4444' : '#3b82f6';
+        const botColor = qOsc >= 0 ? '#3b82f6' : '#ef4444';
+
+        ctx.fillStyle = topColor;
+        ctx.fillRect(cx - rodW / 2, cy - gap - rodLen, rodW, rodLen);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(cx - rodW / 2, cy - gap - rodLen, rodW, rodLen);
+
+        ctx.fillStyle = botColor;
+        ctx.fillRect(cx - rodW / 2, cy + gap, rodW, rodLen);
+        ctx.strokeRect(cx - rodW / 2, cy + gap, rodW, rodLen);
+
+        // Label polaritas muatan (+ / −) di ujung batang
+        if (Math.abs(qOsc) > 0.2) {
+          ctx.font = 'bold 14px JetBrains Mono, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(qOsc > 0 ? '+' : '−', cx, cy - gap - rodLen + 14);
+          ctx.fillText(qOsc > 0 ? '−' : '+', cx, cy + gap + rodLen - 5);
+          ctx.textAlign = 'left';
+        }
+
+        // Panah arus listrik I(t) pada batang
+        if (Math.abs(iOsc) > 0.15) {
+          const iLen = iOsc * (rodLen * 0.55);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - 14, cy - gap - rodLen * 0.5 + iLen * 0.5);
+          ctx.lineTo(cx - 14, cy - gap - rodLen * 0.5 - iLen * 0.5);
+          ctx.stroke();
+        }
+
+        // Sumber Tegangan Bolak-Balik (~) di tengah dipol
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('~', cx, cy + 5);
+        ctx.textAlign = 'left';
+
+        // Antena Penerima di Sisi Kanan
+        const rxX = W * 0.84;
+        const rxY = cy;
+        const rxRad = (state.rxAngleDeg * Math.PI) / 180;
+        const coupling = Math.cos(rxRad); // respons maksimum saat sejajar E (vertikal)
+
+        ctx.save();
+        ctx.translate(rxX, rxY);
+        ctx.rotate(rxRad);
+
+        // Batang penerima
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(-4, -58, 8, 48);
+        ctx.fillRect(-4, 10, 8, 48);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.strokeRect(-4, -58, 8, 48);
+        ctx.strokeRect(-4, 10, 8, 48);
+
+        // Indikator lampu/sensor arus induksi di tengah penerima
+        const signalStrength = Math.abs(Math.cos(state.phaseTime - 3.5) * coupling);
+        ctx.fillStyle = `rgba(16, 185, 129, ${0.2 + signalStrength * 0.8})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#34d399';
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Antena Penerima', rxX, rxY - 72);
+        ctx.fillStyle = '#34d399';
+        ctx.font = '600 10px JetBrains Mono, monospace';
+        ctx.fillText(`Respons: ${(coupling * 100).toFixed(0)}%`, rxX, rxY + 78);
+        ctx.textAlign = 'left';
+
+        // Panel Status Fase Real-time di Pojok Kiri Atas Kanvas
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.fillRect(12, 12, 265, 58);
+        ctx.strokeStyle = '#334155';
+        ctx.strokeRect(12, 12, 265, 58);
+        ctx.font = '600 11px JetBrains Mono, monospace';
+        ctx.fillStyle = '#fdba74';
+        ctx.fillText(`Muatan ujung q(t): ${(qOsc * 100).toFixed(0)}%`, 20, 30);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(`Arus antena I(t):  ${(iOsc * 100).toFixed(0)}% (beda 90°)`, 20, 46);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('Simbol B: ⊙ keluar bidang | ⊗ masuk bidang', 20, 62);
+
+        ctx.restore();
+      }
+
+      function drawBSymbol(ctx, x, y, isIntoPage, alpha) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(56, 189, 248, ${alpha})`;
+        ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(x, y, 7, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (isIntoPage) {
+          // Tanda silang ⊗ (masuk ke bidang)
+          ctx.beginPath();
+          ctx.moveTo(x - 4, y - 4);
+          ctx.lineTo(x + 4, y + 4);
+          ctx.moveTo(x + 4, y - 4);
+          ctx.lineTo(x - 4, y + 4);
+          ctx.stroke();
+        } else {
+          // Titik ⊙ (keluar dari bidang)
+          ctx.beginPath();
+          ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawHertzSimulation() {
+        const canvas = document.getElementById('canvas-hertz');
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+          canvas.width = Math.round(rect.width * dpr);
+          canvas.height = Math.round(rect.height * dpr);
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const W = rect.width;
+        const H = rect.height;
+
+        ctx.fillStyle = '#070b14';
+        ctx.fillRect(0, 0, W, H);
+
+        // Hitung faktor resonansi antara f_pemancar (100 MHz) dan f_penerima
+        const diff = Math.abs(state.hertzTuneMHz - 100);
+        const resonanceFactor = Math.exp(-(diff * diff) / 55); // tajam di sekitar 100 MHz
+        const isResonant = resonanceFactor > 0.72;
+
+        // Update UI teks & meteran
+        document.getElementById('val-hertz-freq').textContent = `${state.hertzTuneMHz}.0 MHz`;
+        document.getElementById('val-hertz-amp').textContent = `${(resonanceFactor * 100).toFixed(0)}%`;
+        document.getElementById('bar-hertz-res').style.width = `${(resonanceFactor * 100).toFixed(0)}%`;
+        document.getElementById('bar-hertz-res').className = isResonant
+          ? 'h-full bg-emerald-500 transition-all duration-150'
+          : 'h-full bg-amber-500 transition-all duration-150';
+
+        const badge = document.getElementById('hertz-status-badge');
+        if (isResonant) {
+          badge.textContent = 'RESONANSI TERCAPAI • PERCIKAN TERDETEKSI';
+          badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        } else {
+          badge.textContent = 'TIDAK RESONANSI • PERCIKAN PENERIMA LEMAH/NOL';
+          badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        }
+
+        const txX = W * 0.28;
+        const rxX = W * 0.74;
+        const midY = H * 0.56;
+
+        // 1. Kumparan Induksi (Induction Coil) di atas pemancar
+        ctx.fillStyle = '#eab308';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(txX - 52, midY - 145, 104, 42);
+        ctx.strokeRect(txX - 52, midY - 145, 104, 42);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Kumparan Induksi', txX, midY - 120);
+
+        // Kabel dari kumparan ke dua elektroda bola pemancar
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(txX - 52, midY - 124);
+        ctx.quadraticCurveTo(txX - 110, midY - 60, txX - 36, midY);
+        ctx.moveTo(txX + 52, midY - 124);
+        ctx.quadraticCurveTo(txX + 110, midY - 60, txX + 36, midY);
+        ctx.stroke();
+
+        // Elektroda bola pemancar (+q dan -q)
+        const osc = Math.cos(state.phaseTime * 1.5);
+        ctx.fillStyle = osc >= 0 ? '#ef4444' : '#3b82f6';
+        ctx.beginPath();
+        ctx.arc(txX - 36, midY, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = osc >= 0 ? '#3b82f6' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(txX + 36, midY, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Percikan listrik (Spark) di celah pemancar
+        drawSpark(ctx, txX - 18, midY, txX + 18, midY, 1.0, state.phaseTime);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.fillText('Pemancar (Transmitter)', txX, midY + 42);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px Inter, sans-serif';
+        ctx.fillText('E > 3 × 10⁶ V/m (Ionisasi Udara)', txX, midY + 58);
+
+        // 2. Gelombang Elektromagnetik merambat dari Pemancar ke Penerima
+        const waveGap = 44;
+        const travel = ((state.phaseTime * 25) % waveGap);
+        for (let r = 55 + travel; r < (rxX - txX) + 90; r += waveGap) {
+          const alpha = Math.max(0.1, 1 - r / ((rxX - txX) + 110));
+          ctx.strokeStyle = `rgba(56, 189, 248, ${alpha * 0.7})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(txX, midY, r, -0.45, 0.45);
+          ctx.stroke();
+        }
+
+        // 3. Loop Kawat Penerima (Receiver) dengan Celah Percik Kedua
+        const loopR = 64;
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(rxX, midY + loopR, loopR, -Math.PI * 0.42, Math.PI * 1.42);
+        ctx.stroke();
+
+        // Bola elektroda penerima di bagian atas loop
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(rxX - 18, midY + 2, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0ea5e9';
+        ctx.beginPath();
+        ctx.arc(rxX + 18, midY + 2, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Percikan induksi pada celah penerima jika beresonansi!
+        if (resonanceFactor > 0.35) {
+          drawSpark(ctx, rxX - 8, midY + 2, rxX + 8, midY + 2, resonanceFactor, state.phaseTime + 1.1);
+        }
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.fillText('Loop Penerima (Receiver)', rxX, midY + loopR * 2 + 24);
+        ctx.fillStyle = isResonant ? '#34d399' : '#fbbf24';
+        ctx.font = '600 11px JetBrains Mono, monospace';
+        ctx.fillText(`f_penerima = ${state.hertzTuneMHz} MHz`, rxX, midY + loopR * 2 + 40);
+
+        ctx.textAlign = 'left';
+        ctx.restore();
+      }
+
+      function drawSpark(ctx, x1, y1, x2, y2, intensity, seed) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${0.45 + intensity * 0.55})`;
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 12 * intensity;
+        ctx.lineWidth = 1.5 + intensity * 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        const steps = 6;
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          const x = x1 + (x2 - x1) * t;
+          const jitter = Math.sin(seed * 17 + i * 9.3) * 8 * intensity;
+          ctx.lineTo(x, y1 + jitter);
+        }
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // =====================================================================
+      // MODUL 3: ENERGI, INTENSITAS & TEKANAN RADIASI
+      // =====================================================================
+      function updateAndRenderModule3() {
+        const I = state.intensity; // W/m²
+        const f = state.reflectivity;
+        const A = state.area;
+
+        const power = I * A;
+        const uAvg = I / C_LIGHT;
+        const eMax = Math.sqrt(2 * MU_0 * C_LIGHT * I);
+        const pRad = ((1 + f) * I) / C_LIGHT;
+        const fRad = pRad * A;
+
+        document.getElementById('val-intensity').textContent = `${I} W/m²`;
+        document.getElementById('val-reflect').textContent = `${f.toFixed(2)} (${Math.round(f * 100)}% Pantul)`;
+        document.getElementById('val-area').textContent = `${A} m²`;
+
+        const surfBadge = document.getElementById('badge-surface-type');
+        if (f === 0) surfBadge.textContent = 'Permukaan: Absorpsi Sempurna (Hitam, f = 0)';
+        else if (f === 1) surfBadge.textContent = 'Permukaan: Refleksi Sempurna (Cermin, f = 1)';
+        else surfBadge.textContent = `Permukaan: Refleksi Parsial (f = ${f.toFixed(2)})`;
+
+        document.getElementById('out-power').textContent = formatSci(power, 'W', 2);
+        document.getElementById('out-uavg').textContent = formatSci(uAvg, 'J/m³', 2);
+        document.getElementById('out-emax-p').textContent = `${eMax.toFixed(1)} V/m`;
+        document.getElementById('out-prad').textContent = formatSci(pRad, 'N/m²', 2);
+        document.getElementById('out-frad').textContent = formatSci(fRad, 'N', 2);
+
+        drawRadiationPressureCanvas(I, f, pRad);
+      }
+
+      function drawRadiationPressureCanvas(I, f, pRad) {
+        const canvas = document.getElementById('canvas-radiation-pressure');
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+          canvas.width = Math.round(rect.width * dpr);
+          canvas.height = Math.round(rect.height * dpr);
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const W = rect.width;
+        const H = rect.height;
+
+        ctx.fillStyle = '#070b14';
+        ctx.fillRect(0, 0, W, H);
+
+        const plateX = W * 0.64;
+        const plateTop = H * 0.20;
+        const plateH = H * 0.60;
+        const plateW = 18;
+
+        // 1. Berkas Gelombang Datang dari Kiri ke Pelat Target
+        const beamH = plateH * 0.72;
+        const beamTop = (H - beamH) / 2;
+        const intensityAlpha = 0.14 + (I / 2000) * 0.25;
+
+        const gradIn = ctx.createLinearGradient(20, 0, plateX, 0);
+        gradIn.addColorStop(0, 'rgba(250, 204, 21, 0.04)');
+        gradIn.addColorStop(1, `rgba(250, 204, 21, ${intensityAlpha})`);
+        ctx.fillStyle = gradIn;
+        ctx.fillRect(20, beamTop, plateX - 20, beamH);
+
+        // Gelombang sinus berjalan di dalam berkas datang
+        const k = 0.065;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.2;
+        [-0.28, 0, 0.28].forEach(offsetFrac => {
+          const baseY = H * 0.5 + beamH * offsetFrac;
+          ctx.beginPath();
+          for (let x = 24; x <= plateX; x += 3) {
+            const y = baseY + Math.sin(k * x - state.phaseTime * 1.4) * (10 + (I / 2000) * 10);
+            if (x === 24) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        });
+
+        // 2. Berkas Terpantul ke Kiri (Amplitudo sebanding dengan √f, intensitas sebanding dengan f)
+        if (f > 0.02) {
+          const refAlpha = intensityAlpha * f;
+          const gradRef = ctx.createLinearGradient(plateX, 0, 20, 0);
+          gradRef.addColorStop(0, `rgba(56, 189, 248, ${refAlpha})`);
+          gradRef.addColorStop(1, 'rgba(56, 189, 248, 0.02)');
+          ctx.fillStyle = gradRef;
+          ctx.fillRect(20, beamTop, plateX - 20, beamH);
+
+          ctx.strokeStyle = `rgba(56, 189, 248, ${0.35 + 0.65 * f})`;
+          ctx.setLineDash([5, 4]);
+          ctx.lineWidth = 2;
+          [-0.14, 0.14].forEach(offsetFrac => {
+            const baseY = H * 0.5 + beamH * offsetFrac;
+            ctx.beginPath();
+            for (let x = plateX; x >= 24; x -= 3) {
+              const y = baseY + Math.sin(k * (2 * plateX - x) - state.phaseTime * 1.4) * (10 * Math.sqrt(f));
+              if (x === plateX) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          });
+          ctx.setLineDash([]);
+        }
+
+        // 3. Pelat Permukaan Target (Warna berubah dari hitam pekat f=0 ke perak mengilap f=1)
+        const shade = Math.round(25 + f * 205);
+        ctx.fillStyle = `rgb(${shade}, ${shade + 8}, ${Math.min(255, shade + 20)})`;
+        ctx.fillRect(plateX, plateTop, plateW, plateH);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(plateX, plateTop, plateW, plateH);
+
+        // 4. Vektor Gaya / Tekanan Radiasi F_rad mendorong ke kanan
+        const arrowLen = 35 + ((1 + f) * (I / 2000)) * 95;
+        const ay = H * 0.5;
+        const axStart = plateX + plateW + 10;
+        const axEnd = axStart + arrowLen;
+
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(axStart, ay);
+        ctx.lineTo(axEnd, ay);
+        ctx.stroke();
+
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.moveTo(axEnd + 10, ay);
+        ctx.lineTo(axEnd - 4, ay - 9);
+        ctx.lineTo(axEnd - 4, ay + 9);
+        ctx.closePath();
+        ctx.fill();
+
+        // Label Informatif
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(`Gelombang Datang (S_avg = ${I} W/m²)`, 28, beamTop - 10);
+
+        if (f > 0.02) {
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText(`Gelombang Pantul (${Math.round(f * 100)}% intensitas)`, 28, beamTop + beamH + 20);
+        } else {
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText('Tidak ada pantulan (100% energi & momentum diserap)', 28, beamTop + beamH + 20);
+        }
+
+        ctx.fillStyle = '#34d399';
+        ctx.fillText(`Tekanan P_avg = (1 + ${f.toFixed(2)}) I/c`, axStart, ay - 16);
+        ctx.font = '600 11px JetBrains Mono, monospace';
+        ctx.fillText(formatSci(pRad, 'N/m²', 2), axStart, ay + 24);
+
+        ctx.restore();
+      }
+
+      function updateDustSimulation() {
+        const r = state.dustRadiusUm; // µm
+        document.getElementById('val-dust-r').textContent = `${r.toFixed(2)} µm`;
+
+        // Batas kritis sekitar 0.20 µm sesuai materi
+        const rCrit = 0.20;
+        const ratio = rCrit / r; // F_rad / F_grav ∝ 1/r
+
+        document.getElementById('dust-frad-rel').textContent = `Rasio F_rad / F_grav ≈ ${ratio.toFixed(2)}×`;
+        document.getElementById('dust-fgrav-rel').textContent = r > rCrit ? 'Dominan (∝ r³)' : 'Lebih kecil dari F_rad';
+
+        const box = document.getElementById('dust-verdict-box');
+        const verdict = document.getElementById('dust-verdict');
+        if (r < rCrit) {
+          box.className = 'p-3 rounded-xl bg-emerald-50 border border-emerald-200';
+          verdict.className = 'font-bold text-emerald-900 mt-0.5';
+          verdict.textContent = 'F_rad > F_grav → Tersapu keluar Tata Surya oleh cahaya Matahari!';
+        } else if (Math.abs(r - rCrit) < 0.015) {
+          box.className = 'p-3 rounded-xl bg-amber-50 border border-amber-200';
+          verdict.className = 'font-bold text-amber-900 mt-0.5';
+          verdict.textContent = 'F_rad ≈ F_grav → Ukuran kritis (~0,2 µm)';
+        } else {
+          box.className = 'p-3 rounded-xl bg-sky-50 border border-sky-200';
+          verdict.className = 'font-bold text-sky-900 mt-0.5';
+          verdict.textContent = 'F_grav > F_rad → Tetap mengorbit di Tata Surya';
+        }
+      }
+
+      document.getElementById('slider-intensity').addEventListener('input', (e) => {
+        state.intensity = parseInt(e.target.value, 10);
+        updateAndRenderModule3();
+      });
+
+      document.getElementById('btn-sun-preset').addEventListener('click', () => {
+        state.intensity = 1000;
+        document.getElementById('slider-intensity').value = 1000;
+        updateAndRenderModule3();
+      });
+
+      document.getElementById('slider-reflect').addEventListener('input', (e) => {
+        state.reflectivity = parseFloat(e.target.value);
+        updateAndRenderModule3();
+      });
+
+      document.querySelectorAll('.preset-f-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.reflectivity = parseFloat(btn.getAttribute('data-f'));
+          document.getElementById('slider-reflect').value = state.reflectivity;
+          updateAndRenderModule3();
+        });
+      });
+
+      document.getElementById('slider-area').addEventListener('input', (e) => {
+        state.area = parseInt(e.target.value, 10);
+        updateAndRenderModule3();
+      });
+
+      document.getElementById('slider-dust-r').addEventListener('input', (e) => {
+        state.dustRadiusUm = parseFloat(e.target.value);
+        updateDustSimulation();
+      });
+
+      // =====================================================================
+      // MODUL 4: SPEKTRUM GELOMBANG ELEKTROMAGNETIK
+      // =====================================================================
+      const SPECTRUM_BANDS = [
+        {
+          minLog: 3, maxLog: 9.2,
+          name: 'Gelombang Radio (Gelombang Panjang, AM, TV, FM)',
+          color: '#64748b',
+          scale: 'Sebanding dengan bangunan tinggi, menara pemancar, hingga beberapa kilometer (λ > 0,1 m).',
+          mech: 'Dihasilkan oleh muatan listrik yang dipercepat bolak-balik di dalam kawat penghantar dan rangkaian osilator LC elektronik. Digunakan luas untuk komunikasi radio dan televisi.'
+        },
+        {
+          minLog: 8.8, maxLog: 12.4,
+          name: 'Gelombang Mikro (Microwaves)',
+          color: '#0284c7',
+          scale: 'Sebanding dengan bola bisbol hingga koin atau butiran pasir (0,3 m hingga 10⁻⁴ m).',
+          mech: 'Dihasilkan oleh perangkat elektronik khusus. Karena panjang gelombangnya pendek, gelombang mikro ideal untuk sistem radar, studi sifat atom/molekul, serta pemanasan makanan dalam oven microwave.'
+        },
+        {
+          minLog: 11.5, maxLog: 14.63,
+          name: 'Gelombang Inframerah (IR)',
+          color: '#e11d48',
+          scale: 'Sebanding dengan ujung jarum hingga ukuran sel biologis (10⁻³ m hingga 700 nm).',
+          mech: 'Dihasilkan oleh molekul dan benda pada suhu ruang. Energi inframerah yang diserap bahan menggetarkan atom/molekul sehingga meningkatkan energi internal dan suhu benda.'
+        },
+        {
+          minLog: 14.63, maxLog: 14.88,
+          name: 'Cahaya Tampak (Visible Light)',
+          color: '#10b981',
+          scale: 'Sebanding dengan ukuran bakteri (~400 nm Ungu hingga ~700 nm Merah).',
+          mech: 'Dihasilkan oleh penataan ulang elektron dalam atom dan molekul. Kepekaan mata manusia maksimum pada panjang gelombang sekitar 550 nm (kuning-hijau).'
+        },
+        {
+          minLog: 14.88, maxLog: 17.7,
+          name: 'Gelombang Ultraviolet (UV)',
+          color: '#7c3aed',
+          scale: 'Sebanding dengan ukuran virus dan molekul besar (400 nm hingga 0,6 nm).',
+          mech: 'Matahari merupakan sumber utama sinar UV. Sebagian besar UV dari Matahari diserap oleh lapisan ozon (O₃) di stratosfer dan diubah menjadi radiasi inframerah.'
+        },
+        {
+          minLog: 16.5, maxLog: 20.5,
+          name: 'Sinar-X (X-Rays)',
+          color: '#0ea5e9',
+          scale: 'Sebanding dengan jarak antar-atom dalam zat padat (~0,1 nm; rentang 10⁻⁸ m hingga 10⁻¹² m).',
+          mech: 'Sumber paling umum adalah perlambatan mendadak elektron berenergi tinggi saat menumbuk target logam. Digunakan dalam pencitraan medis dan kristalografi struktur atom.'
+        },
+        {
+          minLog: 18.5, maxLog: 22.1,
+          name: 'Sinar Gamma (γ)',
+          color: '#f59e0b',
+          scale: 'Sebanding dengan ukuran inti atom (10⁻¹⁰ m hingga < 10⁻¹⁴ m).',
+          mech: 'Dipancarkan oleh inti-inti radioaktif dan reaksi nuklir tertentu, serta merupakan komponen sinar kosmik berenergi tinggi. Memiliki daya tembus sangat besar sehingga memerlukan perisai timbal tebal.'
+        }
+      ];
+
+      function wavelengthToVisibleColor(nm) {
+        if (nm >= 625 && nm <= 750) return { label: 'Merah', hex: '#ef4444' };
+        if (nm >= 590 && nm < 625) return { label: 'Jingga', hex: '#f97316' };
+        if (nm >= 565 && nm < 590) return { label: 'Kuning', hex: '#eab308' };
+        if (nm >= 500 && nm < 565) return { label: 'Hijau / Kuning-Hijau', hex: '#22c55e' };
+        if (nm >= 450 && nm < 500) return { label: 'Biru', hex: '#3b82f6' };
+        if (nm >= 380 && nm < 450) return { label: 'Ungu (Violet)', hex: '#8b5cf6' };
+        return null;
+      }
+
+      function updateAndRenderModule4() {
+        const logF = state.logFreq;
+        const freq = Math.pow(10, logF);
+        const lambda = C_LIGHT / freq;
+
+        document.getElementById('spec-val-f').textContent = formatSci(freq, 'Hz', 2);
+        document.getElementById('spec-val-l').textContent = formatLength(lambda);
+
+        // Cari daerah spektrum yang sesuai
+        let band = SPECTRUM_BANDS[0];
+        if (logF >= 14.63 && logF <= 14.88) {
+          band = SPECTRUM_BANDS[3]; // Cahaya Tampak
+        } else {
+          for (let i = 0; i < SPECTRUM_BANDS.length; i++) {
+            if (logF >= SPECTRUM_BANDS[i].minLog && logF <= SPECTRUM_BANDS[i].maxLog) {
+              band = SPECTRUM_BANDS[i];
+              break;
+            }
+          }
+        }
+
+        const nm = lambda * 1e9;
+        const visColor = wavelengthToVisibleColor(nm);
+        const titleEl = document.getElementById('spec-band-title');
+        const swatchEl = document.getElementById('spec-color-swatch');
+
+        if (visColor) {
+          titleEl.textContent = `Cahaya Tampak (${visColor.label})`;
+          titleEl.style.color = visColor.hex;
+          swatchEl.style.backgroundColor = visColor.hex;
+        } else {
+          titleEl.textContent = band.name;
+          titleEl.style.color = '#38bdf8';
+          swatchEl.style.backgroundColor = band.color;
+        }
+
+        document.getElementById('spec-scale-desc').textContent = band.scale;
+        document.getElementById('spec-mechanism').textContent = band.mech;
+
+        drawSpectrumCanvas(logF);
+      }
+
+      function drawSpectrumCanvas(selectedLogF) {
+        const canvas = document.getElementById('canvas-spectrum');
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+          canvas.width = Math.round(rect.width * dpr);
+          canvas.height = Math.round(rect.height * dpr);
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const W = rect.width;
+        const H = rect.height;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, W, H);
+
+        const padX = 22;
+        const barW = W - padX * 2;
+        const barY = 36;
+        const barH = 56;
+
+        const minLog = 3;
+        const maxLog = 22;
+        const logToX = (lf) => padX + ((lf - minLog) / (maxLog - minLog)) * barW;
+
+        // Pita dasar dengan gradasi transisi halus (menunjukkan tidak ada batas tajam!)
+        const bgGrad = ctx.createLinearGradient(padX, 0, padX + barW, 0);
+        bgGrad.addColorStop(0.00, '#475569'); // Radio
+        bgGrad.addColorStop(0.32, '#0284c7'); // Microwave
+        bgGrad.addColorStop(0.52, '#e11d48'); // IR
+        bgGrad.addColorStop(0.618, '#ef4444'); // Merah tampak
+        bgGrad.addColorStop(0.623, '#22c55e'); // Hijau tampak
+        bgGrad.addColorStop(0.628, '#8b5cf6'); // Ungu tampak
+        bgGrad.addColorStop(0.72, '#6d28d9'); // UV
+        bgGrad.addColorStop(0.86, '#0ea5e9'); // X-ray
+        bgGrad.addColorStop(1.00, '#f59e0b'); // Gamma
+
+        ctx.fillStyle = bgGrad;
+        ctx.beginPath();
+        ctx.roundRect(padX, barY, barW, barH, 10);
+        ctx.fill();
+
+        // Label wilayah utama di atas pita
+        const labels = [
+          { lf: 6.0, text: 'Radio' },
+          { lf: 10.4, text: 'Mikro' },
+          { lf: 13.2, text: 'IR' },
+          { lf: 14.75, text: 'Tampak' },
+          { lf: 16.1, text: 'UV' },
+          { lf: 18.4, text: 'Sinar-X' },
+          { lf: 20.8, text: 'Gamma' },
+        ];
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#e2e8f0';
+        labels.forEach(item => {
+          ctx.fillText(item.text, logToX(item.lf), barY - 10);
+        });
+
+        // Gelombang ilustratif di bawah pita yang frekuensinya berubah sesuai pilihan
+        const waveY = barY + barH + 54;
+        const normPos = (selectedLogF - minLog) / (maxLog - minLog);
+        const visualCycles = 2 + Math.pow(normPos, 1.8) * 34;
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let px = 0; px <= barW; px += 2) {
+          const t = px / barW;
+          const y = waveY + Math.sin(t * visualCycles * Math.PI * 2 - state.phaseTime * 1.3) * 20;
+          if (px === 0) ctx.moveTo(padX + px, y);
+          else ctx.lineTo(padX + px, y);
+        }
+        ctx.stroke();
+
+        // Penunjuk vertikal posisi terpilih
+        const selX = logToX(selectedLogF);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(selX, barY - 4);
+        ctx.lineTo(selX, H - 12);
+        ctx.stroke();
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(selX, barY + barH / 2, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px Inter, sans-serif';
+        ctx.fillText('Ilustrasi variasi panjang gelombang λ = c/f (semakin ke kanan, λ semakin rapat dan f semakin tinggi)', padX, H - 10);
+
+        ctx.restore();
+      }
+
+      document.getElementById('slider-log-freq').addEventListener('input', (e) => {
+        state.logFreq = parseFloat(e.target.value);
+        updateAndRenderModule4();
+      });
+
+      document.querySelectorAll('.spec-jump').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.logFreq = parseFloat(btn.getAttribute('data-logf'));
+          document.getElementById('slider-log-freq').value = state.logFreq;
+          updateAndRenderModule4();
+        });
+      });
+
+      // Klik langsung pada kanvas spektrum untuk memilih frekuensi
+      document.getElementById('canvas-spectrum').addEventListener('click', (e) => {
+        const rect = e.target.getBoundingClientRect();
+        const padX = 22;
+        const barW = rect.width - padX * 2;
+        const frac = Math.max(0, Math.min(1, (e.clientX - rect.left - padX) / barW));
+        state.logFreq = 3 + frac * (22 - 3);
+        document.getElementById('slider-log-freq').value = state.logFreq;
+        updateAndRenderModule4();
+      });
+
+      // =====================================================================
+      // PENANGANAN RESIZE & LOOP ANIMASI UTAMA
+      // =====================================================================
+      function handleAllResizes() {
+        const container1 = document.getElementById('three-container-1');
+        if (container1 && renderer1 && camera1) {
+          const w = container1.clientWidth;
+          const h = container1.clientHeight;
+          if (w > 0 && h > 0) {
+            camera1.aspect = w / h;
+            camera1.updateProjectionMatrix();
+            renderer1.setSize(w, h);
+          }
+        }
+        renderCurrentModule();
+      }
+
+      function renderCurrentModule() {
+        if (state.activeTab === 'plane-wave') {
+          updateAndRenderModule1();
+        } else if (state.activeTab === 'antenna-hertz') {
+          renderModule2();
+        } else if (state.activeTab === 'energy-pressure') {
+          updateAndRenderModule3();
+        } else if (state.activeTab === 'spectrum') {
+          updateAndRenderModule4();
+        }
+      }
+
+      let lastTimestamp = 0;
+      function animateLoop(timestamp) {
+        requestAnimationFrame(animateLoop);
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+        lastTimestamp = timestamp;
+
+        if (state.isPlaying) {
+          state.phaseTime += dt * 2.6 * state.speed;
+        }
+        renderCurrentModule();
+      }
+
+      window.addEventListener('resize', handleAllResizes);
+
+      window.onload = function () {
+        try {
+          initThreeModule1();
+          applyWaveOrientation();
+          updateAndRenderModule1();
+          updateAndRenderModule3();
+          updateDustSimulation();
+          updateAndRenderModule4();
+          requestAnimationFrame(animateLoop);
+        } catch (err) {
+          console.error('Terjadi kesalahan inisialisasi simulasi:', err);
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
